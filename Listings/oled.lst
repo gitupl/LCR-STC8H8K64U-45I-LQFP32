@@ -1,0 +1,353 @@
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 1   
+
+
+C51 COMPILER V9.59.0.0, COMPILATION OF MODULE OLED
+OBJECT MODULE PLACED IN .\Objects\oled.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE oled.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\oled
+                    -.lst) TABS(2) OBJECT(.\Objects\oled.obj)
+
+line level    source
+
+   1          #include "oled.h"
+   2          #include "ziku.h"    
+   3          #include "intrins.h"  
+   4          
+   5          void Delay1us(void) //@32MHz
+   6          {
+   7   1        unsigned char data i;
+   8   1      
+   9   1        _nop_();
+  10   1        _nop_();
+  11   1        i = 8;
+  12   1        while (--i);
+  13   1      }
+  14          
+  15          void Delay3us(void) //@32MHz
+  16          {
+  17   1        unsigned char data i;
+  18   1      
+  19   1        i = 30;
+  20   1        while (--i);
+  21   1      }
+  22          
+  23          //起始信号
+  24          void I2C_Start(void)
+  25          {
+  26   1        sda=1;
+  27   1        clk=1;
+  28   1        Delay3us();         //起始信号需要延时2.5微秒
+  29   1        sda=0;
+  30   1        Delay1us();
+  31   1        clk=0;   
+  32   1        Delay1us();
+  33   1      }
+  34          
+  35          //结束信号
+  36          void I2C_Stop(void)
+  37          {
+  38   1        clk=0;
+  39   1        sda=0;
+  40   1        Delay1us();
+  41   1        clk=1;
+  42   1        Delay1us();           //结束信号需要延时0.6us
+  43   1        sda=1;
+  44   1      }
+  45          
+  46          //等待信号响应
+  47          void I2C_WaitAck(void)                  //测数据信号的电平
+  48          {
+  49   1        sda=1;
+  50   1        Delay3us();   
+  51   1        clk=1;
+  52   1        Delay1us();   
+  53   1        clk=0;
+  54   1        Delay1us(); 
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 2   
+
+  55   1      }
+  56          
+  57          //写入一个字节
+  58          void xiezijie(u8 dat)
+  59          {
+  60   1        u8 i;
+  61   1        for(i=0;i<8;i++)
+  62   1        {
+  63   2          Delay1us(); 
+  64   2          if(dat&0x80)                    //将dat的8位从最高位依次写入
+  65   2            sda=1;
+  66   2          else
+  67   2            sda=0;
+  68   2          Delay1us();
+  69   2          clk=1;
+  70   2          Delay1us();
+  71   2          clk=0;
+  72   2          dat<<=1;
+  73   2        }
+  74   1      }
+  75          
+  76          void xiedizhi(u8 dat)                 //写地址命令
+  77          {
+  78   1        I2C_Start();
+  79   1        xiezijie(0x78);
+  80   1        I2C_WaitAck();
+  81   1        xiezijie(0x00);
+  82   1        I2C_WaitAck();
+  83   1        xiezijie(dat);
+  84   1        I2C_WaitAck();
+  85   1        I2C_Stop();
+  86   1      }
+  87          
+  88          //写数据;
+  89          void xieshuju(u8 dat)
+  90          {
+  91   1        I2C_Start();
+  92   1        xiezijie(0x78);
+  93   1        I2C_WaitAck();
+  94   1        xiezijie(0x40);
+  95   1        I2C_WaitAck();
+  96   1        xiezijie(dat);
+  97   1        I2C_WaitAck();
+  98   1        I2C_Stop();
+  99   1      }
+ 100          
+ 101          //坐标设置
+ 102          void zuobiao(u8 x, u8 y) 
+ 103          {
+ 104   1        xiedizhi(0xb0+y);
+ 105   1        x+=32;
+ 106   1        xiedizhi(((x&0xf0)>>4)|0x10);
+ 107   1        xiedizhi(x&0x0f);
+ 108   1      }   
+ 109              
+ 110          //开启OLED显示    
+ 111          //void kaixianshi(void)
+ 112          //{
+ 113          //  xiedizhi(0X8D);                     //SET DCDC命令
+ 114          //  xiedizhi(0X14);                     //DCDC ON
+ 115          //  xiedizhi(0XAF);                     //DISPLAY ON
+ 116          //  qingping();
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 3   
+
+ 117          //}
+ 118          
+ 119          //关闭OLED显示     
+ 120          //void guanxianshi(void)
+ 121          //{
+ 122          //  xiedizhi(0X8D);                     //SET DCDC命令
+ 123          //  xiedizhi(0X10);                     //DCDC OFF
+ 124          //  xiedizhi(0XAE);                     //DISPLAY OFF
+ 125          //} 
+ 126                     
+ 127          //清屏函数,清完屏,整个屏幕是黑色的!和没点亮一样!!!    
+ 128          void qingping(void)  
+ 129          {  
+ 130   1        u8 i,n;       
+ 131   1        for(i=0;i<7;i++)  
+ 132   1        {  
+ 133   2          zuobiao(0,i);
+ 134   2          for(n=0;n<64;n++)
+ 135   2              xieshuju(0); 
+ 136   2        } //更新显示
+ 137   1      }
+ 138                      
+ 139          void chushihuaoled(void)              //初始化
+ 140          {
+ 141   1          P2M0|=3<<6;
+ 142   1          P2M1&=~(3<<6);                    //推挽输出
+ 143   1      
+ 144   1          yanshi(50);
+ 145   1        
+ 146   1          xiedizhi(0xae); //--turn off oled panel
+ 147   1      
+ 148   1          xiedizhi(0x00); //--set low column address
+ 149   1          xiedizhi(0x10); //--set high column address
+ 150   1      
+ 151   1          xiedizhi(0x40); //--set start line address
+ 152   1      
+ 153   1          xiedizhi(0x20); //--Set Memory Addressing Mode
+ 154   1          xiedizhi(0x02);
+ 155   1      
+ 156   1          xiedizhi(0xb0); //--set page address
+ 157   1      
+ 158   1          xiedizhi(0x81); //--set contrast control register
+ 159   1          xiedizhi(0xff);
+ 160   1      
+ 161   1          xiedizhi(0xa1); //--set segment re-map 127 to 0   a0:0 to seg127
+ 162   1          xiedizhi(0xc8); //--set com(N-1)to com0  c0:com0 to com(N-1)
+ 163   1      
+ 164   1          xiedizhi(0xa4); //--Resume to RAM content display
+ 165   1      
+ 166   1          xiedizhi(0xa6); //--set normal display
+ 167   1      
+ 168   1          xiedizhi(0xa8); //--set multiples ratio(1to64)
+ 169   1          xiedizhi(0x30); //--1/64 duty
+ 170   1      
+ 171   1          xiedizhi(0xd3); //--set display offset
+ 172   1          xiedizhi(0x00); //--not offset
+ 173   1      
+ 174   1          xiedizhi(0xd5); //--set display clock divide ratio/oscillator frequency
+ 175   1          xiedizhi(0x80); //--set divide ratio
+ 176   1      
+ 177   1          xiedizhi(0xd9); //--set pre-charge period
+ 178   1          xiedizhi(0xf1);
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 4   
+
+ 179   1      
+ 180   1          xiedizhi(0xda); //--set com pins hardware configuration
+ 181   1          xiedizhi(0x12);
+ 182   1      
+ 183   1          xiedizhi(0xdb); //--set vcomh
+ 184   1          xiedizhi(0x40);
+ 185   1      
+ 186   1          xiedizhi(0x8d); //--set chare pump enable/disable
+ 187   1          xiedizhi(0x14); //--set(0x10) disable
+ 188   1      
+ 189   1          xiedizhi(0xaf); //--turn on oled panel
+ 190   1      
+ 191   1          qingping();
+ 192   1          hanzi(0,0,"欢迎使用");
+ 193   1          hanzi(0,2,"吴大爷牌");
+ 194   1          hanzi(16,4,"电桥");
+ 195   1          yanshi(200);
+ 196   1          yanshi(200);
+ 197   1          yanshi(200);
+ 198   1          yanshi(200);
+ 199   1          yanshi(200);
+ 200   1          qingping();
+ 201   1      }
+ 202          
+ 203          void xianshizifu8x16(u8 x,u8 y,u8 z)
+ 204          {
+ 205   1          u8 b,c;
+ 206   1          u8 *a=zifu;
+ 207   1          a+=(z-32)*16;           
+ 208   1          c=y;
+ 209   1          for(b=0;b<8;b++)
+ 210   1          {
+ 211   2              zuobiao(x+b,c);
+ 212   2              xieshuju(*a++);
+ 213   2          }
+ 214   1          c++;
+ 215   1          for(b=0;b<8;b++)
+ 216   1          {
+ 217   2              zuobiao(x+b,c);
+ 218   2              xieshuju(*a++);
+ 219   2          }
+ 220   1      }
+ 221          
+ 222          void xianshizifu8x8(u8 x,u8 y,u8 z)
+ 223          {
+ 224   1          u8 b;
+ 225   1          u8 *a=zifu8X8;
+ 226   1          a+=(z-32)*8;           
+ 227   1          for(b=0;b<8;b++)
+ 228   1          {
+ 229   2              zuobiao(x+b,y);
+ 230   2              xieshuju(*a++);
+ 231   2          }
+ 232   1      }
+ 233          
+ 234          void xianshizifu4x8(u8 x,u8 y,u8 z)
+ 235          {
+ 236   1          u8 b;
+ 237   1          u8 *a=zifu58;
+ 238   1          a+=z*4;           
+ 239   1          for(b=0;b<4;b++)
+ 240   1          {
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 5   
+
+ 241   2              zuobiao(x+b,y);
+ 242   2              xieshuju(*a++);
+ 243   2          }
+ 244   1      }
+ 245          
+ 246          void xianshihanzi(u8 x,u8 y,const u8 z[2])
+ 247          {
+ 248   1          u8 a,b,c;
+ 249   1          for(a=0;a<zishu;a++)
+ 250   1          {
+ 251   2              if((z[0]==zi[a].hanzi[0])&&(z[1]==zi[a].hanzi[1]))
+ 252   2              break;
+ 253   2          }
+ 254   1          c=y;
+ 255   1          for(b=0;b<16;b++)
+ 256   1          {
+ 257   2              zuobiao(x+b,c);
+ 258   2              xieshuju(zi[a].hanzifu[b]);
+ 259   2          }
+ 260   1          c++;
+ 261   1          for(b=16;b<32;b++)
+ 262   1          {
+ 263   2              zuobiao(x+b-16,c);
+ 264   2              xieshuju(zi[a].hanzifu[b]);
+ 265   2          }
+ 266   1      }
+ 267          
+ 268          //void zifu4x8(u8 x,u8 y,const u8 *z)
+ 269          //{
+ 270          //  while(*z)
+ 271          //  { 
+ 272          //    xianshizifu4x8(x,y,*z);
+ 273          //    z++;
+ 274          //    x+=4;
+ 275          //    if(x>63)
+ 276          //    break;
+ 277          //  }
+ 278          //}
+ 279          
+ 280          void zifu8x8(u8 x,u8 y,const u8 *z)
+ 281          {
+ 282   1        while(*z)
+ 283   1        { 
+ 284   2          xianshizifu8x8(x,y,*z);
+ 285   2          z++;
+ 286   2          x+=8;
+ 287   2          if(x>63)
+ 288   2          break;
+ 289   2        }
+ 290   1      }
+ 291          
+ 292          void zifu8x16(u8 x,u8 y,const u8 *z)
+ 293          {
+ 294   1        while(*z)
+ 295   1        { 
+ 296   2          xianshizifu8x16(x,y,*z);
+ 297   2          z++;
+ 298   2          x+=8;
+ 299   2          if(x>63)
+ 300   2          break;
+ 301   2        }
+ 302   1      }
+C51 COMPILER V9.59.0.0   OLED                                                              11/01/2026 10:43:46 PAGE 6   
+
+ 303          
+ 304          
+ 305          void hanzi(u8 x,u8 y,const u8 *z)
+ 306          {
+ 307   1        while(*z)
+ 308   1        { 
+ 309   2          xianshihanzi(x,y,z);
+ 310   2          z+=2;
+ 311   2          x+=16;
+ 312   2          if(x>63)
+ 313   2          break;
+ 314   2        }
+ 315   1      }
+ 316          
+ 317          
+ 318          
+ 319          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1081    ----
+   CONSTANT SIZE    =   3353    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----      35
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

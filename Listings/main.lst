@@ -1,0 +1,1947 @@
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 1   
+
+
+C51 COMPILER V9.59.0.0, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\main
+                    -.lst) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include "anjian.h"
+   2          #include "pwm.h"
+   3          #include "adc.h"
+   4          #include "eeprom.h"
+   5          #include "math.h"
+   6          #include "bijiaoqi.h"
+   7          #include "dingshiqi.h"
+   8          #include "oled.h"
+   9          
+  10          sbit x22=P1^4;                                            //·Å´ó22.276±¶
+  11          sbit x11=P1^1;                                            //·Å´ó10±¶
+  12          sbit selr1=P1^5;                                          //1Rµµ0 1sel2ÉúÐ§
+  13          sbit selr2=P1^6;                                          //100RºÍ10Kµµ
+  14          sbit tongdao=P0^2;                                        //²âÊÔÍ¨µÀÑ¡Ôñ
+  15          sbit tanzhen=P0^3;                                        //Ì½Õë
+  16          
+  17          bit caijiwancheng;                                        //SARADC²É¼¯Íê³É±êÖ¾
+  18          bit jisuanwancheng;                                       //¼ÆËãÍê³É
+  19          bit bizhibiaozhi;                                         //±ÈÖµ±êÖ¾
+  20          bit pinlv;                                                //0,1k  1,100hz
+  21          
+  22          u8 daojishi=20;                                           //SARADCÊ®ºÁÃëÖ´ÐÐÒ»´ÎµÄÈÎÎñµ¹¼ÆÊ±
+  23          u8 caiji;                                                 //0×¼±¸²É¼¯ 1²É¼¯ÖÐ 2²É¼¯Íê³É
+  24          u8 fangda;                                                //·Å´ó£¬0²»·Å´ó 1·Å´ó10±¶ 2·Å´ó45±¶ 3·Å´ó450±¶
+  25          u8 reffangda,lcrfangda;                                   //±»²âºÍ»ù×¼µÄ·Å´ó¼ÇÂ¼
+  26          u8 refx,lcrx;                                             //ÇÐ»»Ê±¸³ÓèÁíÒ»¸öÍ¨µÀµÄ·Å´ó
+  27          
+  28          s8 dianzudang;                                            //µç×èµµ  
+  29          s8 moshi;                                                 //Ä£Ê½
+  30          s8 leixing;                                               //0µç×è 1µçÈÝ 2µç¸Ð
+  31          
+  32          s8 xdata zhenfu;                                          //Õñ·ù
+  33          s8 xdata jiaozhunbuzhou;                                  //Ð£×¼²½Öè  
+  34          s8 xdata shezhi;                                          //ÉèÖÃ              
+  35          
+  36          u8 xdata spwm[ddsdianshu];                                //SPWMÊý×é  
+  37          u8 xdata shuzu[17];                                       //ÏÔÊ¾ÓÃÊý×é
+  38          
+  39          volatile int xdata adcshuzu[shujuliang];                  //ADCÊý×é
+  40                  
+  41          u16 jishu;                                                //ADC¼ÆÊý
+  42          u16 dds;                                                  //DDSÀÛ¼Ó¼ÆÊý
+  43          
+  44          long lingdian;                                            //Áãµã
+  45          
+  46          float dianzu,diankang;                                    //µç×è£¬µç¿¹
+  47          float shi,xu;                                             //¼ÆËãÓÃÊµ²¿ºÍÐé²¿
+  48          
+  49          float xdata xishux;                                       //ÖÐ×ª±äÁ¿
+  50          
+  51          typedef struct
+  52          {
+  53            float x11x1;                                            //
+  54            float x22x1;                                            //
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 2   
+
+  55            float x245x1;                                           //
+  56          
+  57            float x1x11;                                            //
+  58            float x22x11; 
+  59            float x245x11;                                          //»ù±¾²»»á³öÏÖ»ù×¼·Å´ó234±¶ÁË£¬±»²â»¹Òª·Å´óµÄÇé¿ö       
+  60          
+  61            float x1x22;                                            //
+  62            float x11x22;                                           //
+  63            float x245x22;  
+  64          
+  65            float x1x245;                                           //
+  66            float x11x245;                                          //
+  67            float x22x245;  
+  68          }XISHU;
+  69          XISHU xdata xishu,xiangcos,xiangsin;                      //ÏµÊýºÍÏàÎ»
+  70          
+  71          typedef struct
+  72          { 
+  73            float r1;                                               //1R,
+  74            float r100;                                             //100r
+  75            float r10k;                                             //10k
+  76          }JIZHUN;
+  77          JIZHUN xdata jizhun;
+  78          
+  79          typedef struct
+  80          {
+  81          //  float tongxiang;                                      //Í¬Ïà·ÖÁ¿
+  82          //  float zhengjiao;                                      //Õý½»·ÖÁ¿
+  83            float shi;                                              //Êµ²¿£¬²»ÒªÉÏÃæÁ½¸öÁË£¬·ñÔòRAM²»¹»¾ÍµÃÓÃXDATA£¬¼ÆËã»á±äÂý£¬¾ÍÓÃÕâ¸öÁ½¸ö
+             -ÖÐ×ª
+  84            float xu;                                               //Ðé²¿
+  85          }jianxiang;                                               //¼øÏà
+  86          jianxiang ref,lcr;                                        //
+  87          jianxiang xdata duanlu100,duanlu1k,kailu100,kailu1k;
+  88          
+  89          void yanshi(u8 hm)
+  90          {
+  91   1          u16 i;
+  92   1          do{
+  93   2              i = jingzhen / 10000;
+  94   2              while(--i);                                       //10T per loop
+  95   2          }while(--hm);
+  96   1      }
+  97          
+  98          void shuzizhuanzifu(char *b,char c,float a)                     //Êý×Ö×ª×Ö·û£¨Êý×é£¬±£ÁôÎ»Êýº¬·ûºÅºÍÐ¡Êýµã£¬Êµ¼ÊÊý£©
+  99          {
+ 100   1        long xdata zhengshu;                                          //ÕûÊý
+ 101   1        long xdata xiaoshu;                                           //Ð¡Êý
+ 102   1        long xdata zhongzhuan;                                        //ÖÐ×ª±äÁ¿
+ 103   1        char *changdu;                                                //³¤¶È
+ 104   1        signed char xdata j,k,l,m;
+ 105   1        if(!a)                                                        //a=0µÄÇé¿ö
+ 106   1        {
+ 107   2          *b++='0';
+ 108   2          if(c==2)                                                    //²¹¿Õ¸ñ
+ 109   2            *b++=' ';
+ 110   2          else if(c>2)
+ 111   2          {
+ 112   3            *b++='.';
+ 113   3            c-=2;                                                     //0ºÍÐ¡Êýµã¶¼ÓÃÁËÒ»¸ö×Ö·û
+ 114   3            while(c--)
+ 115   3              *b++='0';     
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 3   
+
+ 116   3          } 
+ 117   2          *b=0;
+ 118   2          return;
+ 119   2        }
+ 120   1        m=0;                                                          //¼ÇÂ¼Î»Êý
+ 121   1        if(a<0)
+ 122   1        {
+ 123   2          *b++='-';                                                   //ÏÈÐ´¸ººÅ
+ 124   2          m++;                                                        //¸ººÅÒ²Õ¼Ò»Î»
+ 125   2          a=-a;                                                       //¸ºÊý±äÎªÕýÊý  
+ 126   2        }
+ 127   1        zhengshu=(long)a;                                             //µÃµ½ÕûÊý²¿·Ö
+ 128   1        
+ 129   1        zhongzhuan=1;
+ 130   1        for(j=c;j;j--)                                                //
+ 131   1          zhongzhuan*=10;
+ 132   1      
+ 133   1        xiaoshu=(long)((a-zhengshu)*zhongzhuan+0.5);  
+ 134   1        if(xiaoshu>zhongzhuan)                                        //Èç¹ûÐ¡Êý´óÓÚÖÐ×ªÊý
+ 135   1        {
+ 136   2          zhengshu++;                                                 //ÕûÊý+1
+ 137   2          xiaoshu-=zhongzhuan;                                        //Ð¡Êý-
+ 138   2        }
+ 139   1      
+ 140   1        if(zhengshu==0)                                               //ÕûÊýÎª0µÄÇé¿öÏÂ
+ 141   1        {
+ 142   2          *b++='0';
+ 143   2          m++;
+ 144   2        }
+ 145   1        else
+ 146   1        {
+ 147   2          k=0;
+ 148   2          changdu=b;
+ 149   2          while(zhengshu)
+ 150   2          {
+ 151   3            *b++=zhengshu%10+0x30;                                    //ÕûÊýÖ±½Ó×ª»»Îª×Ö·û´®
+ 152   3            zhengshu/=10;                                             //³ýÒÔ10£»
+ 153   3            k++;                                                      //¼ÇÂ¼ÕûÊý³¤¶È
+ 154   3          }
+ 155   2          m+=k;
+ 156   2          for(j=0;j<k/2;j++)                
+ 157   2          {
+ 158   3            l=changdu[j];
+ 159   3            changdu[j]=changdu[k-1-j];
+ 160   3            changdu[k-1-j]=l;                                         //Á½Á½½»»»£¬±ÜÃâ¶¨ÒåÊý×éÀË·ÑRAM
+ 161   3          }
+ 162   2        }
+ 163   1      
+ 164   1        if(c)                                                         //ÐèÒªÏÔÊ¾Ð¡ÊýµÄÇé¿öÏÂ,
+ 165   1        { 
+ 166   2          l=(signed char)c-m;
+ 167   2          if(l==1)                                                    //±ÈÈçÊµ¼ÊÕûÊý¶¼ÓÐ6Î»£¬ÏÔÊ¾µÄÖ»ÒªÇó7Î»£¬ÄÇÃ´ÏÔÊ¾ÍêÕûÕûÊý£¬²»ÏÔÊ¾Ð¡Êý
+ 168   2            *b++=0x20;  
+ 169   2          else if(l>1)
+ 170   2          {
+ 171   3            *b++='.';                                                 //Ð¡Êýµã  
+ 172   3            l--;                                                      //Ð¡ÊýµãÓÃÁËÒ»¸ö×Ö·û´®
+ 173   3            zhongzhuan/=10;
+ 174   3            
+ 175   3            for(j=l;j;j--)                                            //
+ 176   3            {
+ 177   4              if(zhongzhuan==0)
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 4   
+
+ 178   4                  *b++='0';
+ 179   4              else
+ 180   4                *b++=xiaoshu/zhongzhuan%10+'0';
+ 181   4              zhongzhuan/=10;
+ 182   4            }
+ 183   3          }
+ 184   2      //    else                                                      //¼ÙÉèÖ»ÒªÇóÏÔÊ¾4Î»£¬Êµ¼ÊÊýÓÐ5Î»£¬²»´¦Àí£¬µ«ÊÇÕûÊý»¹ÊÇµÃÍêÕûÏÔÊ¾
+ 185   2        }                                         
+ 186   1        *b=0;                                                         //½áÊø·û£¬²»ÐèÒªÐ´'\0';±àÒëÆ÷Ã÷°×µÄ£¬Ã»±ØÒª´òÄÇÃ´¶à×Ö·û£¬
+ 187   1      }  
+ 188          
+ 189          void tiaozhenfu(void)
+ 190          {
+ 191   1        u16 c;
+ 192   1        u8 d;
+ 193   1      
+ 194   1        PWMA_CR1 =0;                                          //ÏÈ¹ØPWM£¬ÕâÑùÃ»PWMÖÐ¶ÏºÍADCÖÐ¶Ï£¬±ÜÃâÎÞÓÃ²âÁ¿´ò¶ÏÖ÷º¯Ê
+             -ý
+ 195   1        jishu=0;
+ 196   1        dds=0;
+ 197   1        caiji=0;                                              //ÖØÐÂ²É¼¯
+ 198   1        switch(zhenfu)
+ 199   1        {
+ 200   2          case 1: d=20;break;                                 //0.1
+ 201   2          case 2: d=40;break;
+ 202   2          case 3: d=60;break;
+ 203   2          case 4: d=80;break;
+ 204   2          case 5: d=100;break;                                //0.5V  
+ 205   2          default:d=123;break;                                //×î´ó0.6V£¬Ä¬ÈÏ0.6V                            
+ 206   2        }
+ 207   1        
+ 208   1        for(c=0;c<ddsdianshu;c++)                             //ÕýÏÒ²¨Êý×é£¬½á¹û×î´ó247£¬×îÐ¡1
+ 209   1            spwm[c]=(u8)(124+d*sin(6.283185*c/ddsdianshu));   //124ºÍ123ÎªÁË±ÜÃâÕ¼¿Õ±È100%ºÍ0%¡£ÕâÀïÒªÓÐ²îÖµ
+ 210   1        PWMA_CR1 = OB(10000001);                              //ÔÊÐíÔ¤×°ÔØ±ßÑØ¶ÔÆëÄ£Ê½£¬ÏòÉÏ¼ÆÊý£¬¿ªÊ¼¼ÆÊ±
+ 211   1        xianshizifu4x8(0,0,zhenfu/10%10);
+ 212   1        xianshizifu4x8(4,0,13);                                 //.
+ 213   1        xianshizifu4x8(8,0,zhenfu%10);
+ 214   1        xianshizifu4x8(12,0,11);                                //V,ÏÔÊ¾Õñ·ù
+ 215   1        xianshizifu4x8(16,0,12);                                //¿Õ¸ñ
+ 216   1      }
+ 217          
+ 218          void tiaofangda(void)
+ 219          {
+ 220   1        switch(fangda)
+ 221   1        {
+ 222   2          default:x11=0;x22=0;break;                            //¶¼²»¿ª²»·Å´ó  
+ 223   2          case 1:x11=1;x22=0;break;                             //·Å´ó11±¶  
+ 224   2          case 2:x11=0;x22=1;break;                             //·Å´ó22.276±¶
+ 225   2          case 3:x11=1;x22=1;break;                             //·Å´ó234±¶ 
+ 226   2        }
+ 227   1      }
+ 228          
+ 229          void tiaodianzu(void)
+ 230          {
+ 231   1        switch(dianzudang)
+ 232   1        {
+ 233   2          default:selr1=0;selr2=0;break;                        //1Å·Ä·µµ
+ 234   2          case 1:selr1=1;selr2=0;break;                         //100Å·Ä·µµ
+ 235   2          case 2:selr1=1;selr2=1;break;                         //10Kµµ
+ 236   2        }
+ 237   1      }
+ 238          
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 5   
+
+ 239          void tiaoleixing(void)                                    //ÏÔÊ¾RCL¡£
+ 240          {
+ 241   1        switch(leixing)
+ 242   1        {
+ 243   2          case 0:xianshizifu8x8(56,1,'R');break;
+ 244   2          case 1:xianshizifu8x8(56,1,'C');break;
+ 245   2          case 2:xianshizifu8x8(56,1,'L');break;
+ 246   2        }
+ 247   1      }
+ 248          
+ 249          void tiaopinlv(void)                                      //µ÷½Ú¼¤ÀøÆµÂÊ
+ 250          {
+ 251   1        PWMA_CR1 =0;                                            //ÏÈ¹ØPWM£¬ÕâÑùÃ»PWMÖÐ¶ÏºÍADCÖÐ¶Ï£¬±ÜÃâÎÞÓÃ²âÁ¿´ò¶ÏÖ÷º¯
+             -Êý
+ 252   1        jishu=0;
+ 253   1        dds=0;
+ 254   1        caiji=0;                                                //ÖØÐÂ²É¼¯
+ 255   1        xianshizifu4x8(20,0,1);                                 //1
+ 256   1        if(!pinlv)
+ 257   1        {
+ 258   2          xianshizifu4x8(24,0,15);                              //K
+ 259   2          xianshizifu4x8(28,0,10);                              //H
+ 260   2          xianshizifu4x8(32,0,14);                              //Z
+ 261   2        }
+ 262   1        else
+ 263   1        {
+ 264   2          xianshizifu4x8(24,0,0);                               //0
+ 265   2          xianshizifu4x8(28,0,0);                               //0
+ 266   2          xianshizifu4x8(32,0,10);                              //H
+ 267   2        }
+ 268   1        PWMA_CR1 = OB(10000001);                                //ÔÊÐíÔ¤×°ÔØ±ßÑØ¶ÔÆëÄ£Ê½£¬ÏòÉÏ¼ÆÊý£¬¿ªÊ¼¼ÆÊ±
+ 269   1      }
+ 270          
+ 271          void morenxishu(void)                                     //Ä¬ÈÏÏµÊýÖµ£¬
+ 272          { 
+ 273   1        xishu.x11x1=11.218;                                     //
+ 274   1        xishu.x22x1=22.391;                                     //
+ 275   1        xishu.x245x1=248.82;                                    //
+ 276   1      
+ 277   1        xishu.x1x11=0.0901;                                     //
+ 278   1        xishu.x22x11=2.028; 
+ 279   1        xishu.x245x11=22.323; 
+ 280   1      
+ 281   1        xishu.x1x22=0.0445;                                     //
+ 282   1        xishu.x11x22=0.508;                                     //
+ 283   1        xishu.x245x22=11.195; 
+ 284   1      
+ 285   1        xishu.x1x245=0.00408;                                   //
+ 286   1        xishu.x11x245=0.0459;                                   //
+ 287   1        xishu.x22x245=0.0918; 
+ 288   1        
+ 289   1        xiangcos.x11x1=1;                                       //ÏàÎ»²¹³¥
+ 290   1        xiangcos.x22x1=1;                                       //
+ 291   1        xiangcos.x245x1=1;                                      //
+ 292   1      
+ 293   1        xiangcos.x1x11=1;                                       //
+ 294   1        xiangcos.x22x11=1;  
+ 295   1        xiangcos.x245x11=1; 
+ 296   1      
+ 297   1        xiangcos.x1x22=1;                                       //
+ 298   1        xiangcos.x11x22=1;                                      //
+ 299   1        xiangcos.x245x22=1; 
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 6   
+
+ 300   1      
+ 301   1        xiangcos.x1x245=1;                                      //
+ 302   1        xiangcos.x11x245=1;                                     //
+ 303   1        xiangcos.x22x245=1; 
+ 304   1        
+ 305   1        xiangsin.x11x1=0;                                       //
+ 306   1        xiangsin.x22x1=0;                                       //
+ 307   1        xiangsin.x245x1=0;                                      //
+ 308   1      
+ 309   1        xiangsin.x1x11=0;                                       //
+ 310   1        xiangsin.x22x11=0;  
+ 311   1        xiangsin.x245x11=0; 
+ 312   1      
+ 313   1        xiangsin.x1x22=0;                                       //
+ 314   1        xiangsin.x11x22=0;                                      //
+ 315   1        xiangsin.x245x22=0;
+ 316   1      
+ 317   1        xiangsin.x1x245=0;                                      //
+ 318   1        xiangsin.x11x245=0;                                     //
+ 319   1        xiangsin.x22x245=0; 
+ 320   1      }
+ 321          
+ 322          void morenduanlu(void)                                    //Ä¬ÈÏ¶ÌÂ·Öµ
+ 323          {
+ 324   1        duanlu100.shi=0;
+ 325   1        duanlu100.xu=0;
+ 326   1        duanlu1k.shi=0;
+ 327   1        duanlu1k.xu=0;
+ 328   1      }
+ 329              
+ 330          void morenkailu(void)                                     //Ä¬ÈÏ¿ªÂ·Öµ
+ 331          {
+ 332   1        kailu100.shi=0;
+ 333   1        kailu100.xu=0;
+ 334   1        kailu1k.shi=0;
+ 335   1        kailu1k.xu=0;
+ 336   1      }
+ 337          
+ 338          void morenjizhun(void)                                    //Ä¬ÈÏ»ù×¼Öµ
+ 339          {
+ 340   1        jizhun.r1=1.0;
+ 341   1        jizhun.r100=100.0;
+ 342   1        jizhun.r10k=10000.0;
+ 343   1      }
+ 344          
+ 345          void baocunjizhun(void)                                   //±£´æ»ù×¼        
+ 346          {
+ 347   1        u8 a;
+ 348   1        cachu(jizhundizhi);
+ 349   1        for(a=0;a<12;a++)
+ 350   1          xierom(jizhundizhi+a+1,((u8*)&jizhun)[a]);
+ 351   1        xierom(jizhundizhi,jizhunbiaozhi);
+ 352   1      }
+ 353          
+ 354          void baocunxishu(void)
+ 355          {
+ 356   1        u8 a;
+ 357   1        cachu(xishudizhi);
+ 358   1        for(a=0;a<48;a++)                                       //±£´æÏµÊý
+ 359   1        {
+ 360   2          xierom(xishudizhi+a+1,((u8*)&xishu)[a]);              //Ö±½Ó°´×Ö½Ú±£´æ¸¡µãÊý
+ 361   2          xierom(xishudizhi+a+49,((u8*)&xiangcos)[a]);
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 7   
+
+ 362   2          xierom(xishudizhi+a+97,((u8*)&xiangsin)[a]);
+ 363   2        }
+ 364   1        xierom(xishudizhi,xishubiaozhi);                        //×îºó°ÑÏµÊý±êÖ¾±£´æ
+ 365   1      }
+ 366          
+ 367          void baocunkailu(void)
+ 368          {
+ 369   1        u8 a;
+ 370   1        cachu(kailudizhi);
+ 371   1        for(a=0;a<8;a++)
+ 372   1        {
+ 373   2          xierom(kailudizhi+1+a,((u8*)&kailu100)[a]);           //±£´æ¿ªÂ·µ¼ÄÉ£¬²¢Áª×è¿¹
+ 374   2          xierom(kailudizhi+9+a,((u8*)&kailu1k)[a]);
+ 375   2        }
+ 376   1        xierom(kailudizhi,kailubiaozhi);
+ 377   1      }
+ 378          
+ 379          void baocunduanlu(void)
+ 380          {
+ 381   1        u8 a;
+ 382   1        cachu(duanludizhi);
+ 383   1        for(a=0;a<8;a++)
+ 384   1        {
+ 385   2          xierom(duanludizhi+1+a,((u8*)&duanlu100)[a]);         //±£´æ´®Áª×è¿¹
+ 386   2          xierom(duanludizhi+9+a,((u8*)&duanlu1k)[a]);
+ 387   2        }
+ 388   1        xierom(duanludizhi,duanlubiaozhi);
+ 389   1      }
+ 390          
+ 391          void chushihuashuju(void)
+ 392          {
+ 393   1        u16 a;
+ 394   1        P_SW2 |= 0x80;                                          //Ê¹ÄÜ·ÃÎÊXFR£¬²»Ê¹ÄÜ£¬¿ª²»ÁË0x80ÒÔºóµÄ¼Ä´æÆ÷·ÃÎÊ 
+ 395   1      
+ 396   1        P0M0|=3<<2;
+ 397   1        P0M1&=~(3<<2);                                          //²âÊÔµãºÍÍ¨µÀÇÐ»»ÍÆÍìÊä³öÍÆÍìÊä³ö  
+ 398   1        tongdao=0;                                              //ÉÏµçÄ¬ÈÏÏÈ²â»ù×¼
+ 399   1      
+ 400   1        P1M0|=OB(01110010);
+ 401   1        P1M1&=ob(10001101);                                     //·Å´ó±¶ÊýºÍ²âÁ¿ÇÐ»»Òý½Å
+ 402   1      
+ 403   1        for(a=0;a<17;a++)
+ 404   1          shuzu[a]=0;
+ 405   1        
+ 406   1        zhenfu=6;                                         
+ 407   1        for(a=0;a<ddsdianshu;a++)                               //ÕýÏÒ²¨Êý×é£¬½á¹û×î´ó247£¬×îÐ¡1
+ 408   1            spwm[a]=(u8)(124+123*sin(6.283185*a/ddsdianshu));   //124ºÍ123ÎªÁË±ÜÃâÕ¼¿Õ±È100%ºÍ0%¡£ÕâÀïÒªÓÐ²îÖµ
+ 409   1      
+ 410   1        xianshizifu4x8(0,0,zhenfu/10%10);
+ 411   1        xianshizifu4x8(4,0,13);                                 //.
+ 412   1        xianshizifu4x8(8,0,zhenfu%10);
+ 413   1        xianshizifu4x8(12,0,11);                                //V,ÏÔÊ¾Õñ·ù
+ 414   1        xianshizifu4x8(16,0,12);                                //¿Õ¸ñ
+ 415   1      
+ 416   1        if(durom(jizhundizhi)!=jizhunbiaozhi)
+ 417   1          morenjizhun();
+ 418   1        else
+ 419   1        {
+ 420   2          for(a=0;a<12;a++)   
+ 421   2            ((u8*)&jizhun)[a]=durom(jizhundizhi+1+a);           //¶Á»ù×¼
+ 422   2        }
+ 423   1      
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 8   
+
+ 424   1        if(durom(xishudizhi)!=xishubiaozhi)
+ 425   1          morenxishu();
+ 426   1        else                                                    //¶ÁÏµÊý
+ 427   1        {
+ 428   2          for(a=0;a<48;a++)
+ 429   2          { 
+ 430   3            ((u8*)&xishu)[a]=durom(xishudizhi+1+a);
+ 431   3            ((u8*)&xiangcos)[a]=durom(xishudizhi+49+a);
+ 432   3            ((u8*)&xiangsin)[a]=durom(xishudizhi+97+a);
+ 433   3          }
+ 434   2        }
+ 435   1        
+ 436   1        if(durom(duanludizhi)!=duanlubiaozhi)
+ 437   1          morenduanlu();
+ 438   1        else                                                    //¶Á¶ÌÂ·
+ 439   1        {
+ 440   2          for(a=0;a<8;a++)
+ 441   2          {
+ 442   3            ((u8*)&duanlu100)[a]=durom(duanludizhi+1+a);
+ 443   3            ((u8*)&duanlu1k)[a]=durom(duanludizhi+9+a); 
+ 444   3          }
+ 445   2        }
+ 446   1      
+ 447   1        if(durom(kailudizhi)!=kailubiaozhi)                     //¶Á¿ªÂ·      
+ 448   1          morenkailu();
+ 449   1        else
+ 450   1        {
+ 451   2          for(a=0;a<8;a++)
+ 452   2          {
+ 453   3            ((u8*)&kailu100)[a]=durom(kailudizhi+1+a);
+ 454   3            ((u8*)&kailu1k)[a]=durom(kailudizhi+9+a);
+ 455   3          } 
+ 456   2        }
+ 457   1      
+ 458   1        leixing=0;                                                    //ÉÏµçÄ¬ÈÏ²âµç×è
+ 459   1        tiaoleixing();
+ 460   1      
+ 461   1        dianzudang=0; 
+ 462   1        tiaodianzu();                                                 //Ä¬ÈÏ1Rµµ
+ 463   1      
+ 464   1        pinlv=0;                                                      //Ä¬ÈÏ1K
+ 465   1        xianshizifu4x8(20,0,1);                                       //1
+ 466   1        xianshizifu4x8(24,0,15);                                      //K
+ 467   1        xianshizifu4x8(28,0,10);                                      //H
+ 468   1        xianshizifu4x8(32,0,14);                                      //Z
+ 469   1      }
+ 470          
+ 471          void xiangminjianbo(void)                                       //ÏàÃô¼ì²¨
+ 472          {
+ 473   1        static u8 xdata cishu=pingjuncishu;                           //Æ½¾ù´ÎÊý
+ 474   1        u8 j;
+ 475   1        u16 k;
+ 476   1        int l,m;  
+ 477   1        long real,imag;
+ 478   1        m=lingdian/shujuliang;                                        //µÃµ½Áãµã
+ 479   1        real=0;
+ 480   1        imag=0;
+ 481   1        if(!pinlv)
+ 482   1        {
+ 483   2          for(j=0;j<20;j++) 
+ 484   2          {
+ 485   3            for(k=0;k<40;k++) 
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 9   
+
+ 486   3            {
+ 487   4              l=adcshuzu[(u16)40*j+k]-m;                              //¼õÈ¥Ö±Á÷Æ«ÖÃ  
+ 488   4              if(k<20)
+ 489   4                real+=l;
+ 490   4              else
+ 491   4                real-=l;  
+ 492   4              if((k>=10)&&(k<30))
+ 493   4                imag+=l;
+ 494   4              else
+ 495   4                imag-=l;
+ 496   4            }
+ 497   3          }
+ 498   2        }
+ 499   1        else
+ 500   1        { 
+ 501   2          for(j=0; j<2;j++) 
+ 502   2          {
+ 503   3            for(k=0;k<400;k++)  
+ 504   3            {
+ 505   4              l=adcshuzu[(u16)400*j+k]-m;                             //¼õÈ¥Ö±Á÷Æ«ÖÃ  
+ 506   4              if(k<200)
+ 507   4                real+=l;
+ 508   4              else
+ 509   4                real-=l;  
+ 510   4              if((k>=100)&&(k<300))
+ 511   4                imag+=l;
+ 512   4              else
+ 513   4                imag-=l;
+ 514   4            }
+ 515   3          }   
+ 516   2        }
+ 517   1        shi+=(float)real/shujuliang;                                //È¡Æ½¾ùÖµ
+ 518   1        xu+=(float)imag/shujuliang;
+ 519   1        if(--cishu==0)
+ 520   1        {
+ 521   2          cishu=pingjuncishu;                                       //ÖØÐÂ¼ÆÊý
+ 522   2          shi/=pingjuncishu;
+ 523   2          xu/=pingjuncishu;
+ 524   2          if(tongdao)
+ 525   2          {
+ 526   3            tongdao=0;                                              //»»³É²É¼¯lcr
+ 527   3            reffangda=fangda;                                       //¼ÇÂ¼²É¼¯»ù×¼µç×èÊ±µÄ·Å´ó×´Ì¬
+ 528   3            fangda=lcrx;                                            //ÇÐ»»·Å´ó×´Ì¬µ½²É¼¯±»²â×´Ì¬
+ 529   3            tiaofangda();                                           //µ÷½Ú·Å´ó×´Ì¬
+ 530   3            ref.shi=shi;                                            //µÃµ½»ù×¼Êµ²¿  
+ 531   3            ref.xu=xu;                                              //µÃµ½»ù×¼Ðé²¿    
+ 532   3          }
+ 533   2          else
+ 534   2          {
+ 535   3            tongdao=1;                                              //ÇÐ»»²É¼¯»ù×¼  
+ 536   3            lcrfangda=fangda;
+ 537   3            fangda=refx;                                            //ÒÑ¾­¼ÆËã±»²â£¬ÇÐ»»È¥²â»ù×¼£¬¸Ä±äÎª»ù×¼µÄ·Å´ó±¶Êý
+ 538   3            tiaofangda();                                           //µ÷·Å´ó×´Ì¬
+ 539   3            lcr.shi=shi;                                            //µÃµ½±»²âÊµ²¿
+ 540   3            lcr.xu=xu;                                              //±»²âÐé²¿
+ 541   3            jisuanwancheng=1;                                       //¼ÆËãÍê³É    
+ 542   3          }
+ 543   2          shi=0;
+ 544   2          xu= 0;  
+ 545   2        }
+ 546   1      }
+ 547          
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 10  
+
+ 548          void shujufenxi(void)                                     //·ÖÎöÊý¾Ý
+ 549          {   
+ 550   1        int ji;                                                 //Ñ­»·ÓÃ
+ 551   1        int zuida,zuixiao;                                      //ADC×î´óÖµºÍ×îÐ¡Öµ
+ 552   1        int chazhi;                                             //²îÖµ£¬ADC·å·åÖµ
+ 553   1        u8 da;                                                  //ÁÙÊ±¼ÇÂ¼·Å´ó±¶Êý
+ 554   1        static float lcrxx,refxx;                               //¼ÇÂ¼²îÖµ¼ÆËã±ÈÖµ£¬ÓÃÓÚÇÐ»»µµÎ»
+ 555   1        u16 bizhi;                                              //±ÈÖµ  
+ 556   1        zuida=0;                                                //×î´óÖµ¸ÄÎª×îÐ¡
+ 557   1        zuixiao=4095;                                           //×îÐ¡Öµ¸ÄÎª×î´ó
+ 558   1        lingdian=0;                                             //ÁãµãÇåÁã£¬ÓÃÓÚ¼ÆËãÖÐµã                                
+ 559   1        for(ji=0;ji<shujuliang;ji++)
+ 560   1        {
+ 561   2          if(adcshuzu[ji]>zuida)
+ 562   2            zuida=adcshuzu[ji]; 
+ 563   2          if(adcshuzu[ji]<zuixiao)
+ 564   2            zuixiao=adcshuzu[ji];
+ 565   2          lingdian+=adcshuzu[ji];
+ 566   2        }             
+ 567   1        chazhi=zuida-zuixiao;                                   //»ñÈ¡·å·åÖµ
+ 568   1        da=4;
+ 569   1        switch(fangda)                                          //´Ë´¦ÓÃÓÚ¼ì²âÐè²»ÐèÒªÇÐ»»·Å´ó±¶Êý
+ 570   1        {
+ 571   2          case 0: if(chazhi<327)                                //Ã»·Å´óµÄÇé¿öÏÂ£¬²îÖµÐ¡ÓÚ2.9V/11/3.3*4095
+ 572   2                    da=1;                                       //·Å´ó11±¶
+ 573   2                  break;
+ 574   2          case 1: if(chazhi<1777)                               //·Å´ó11µÄÇé¿öÏÂ£¬²îÖµÐ¡ÓÚ1777£¬¸Ä±ä·Å´óÎª22.276±¶
+ 575   2                    da=2;
+ 576   2                  else if(chazhi>3970)                          //·å·åÖµ³¬¹ý´óÔ¼3.2V£¬¼õÐ¡·Å´ó±¶Êý
+ 577   2                    da=0;
+ 578   2                  break;
+ 579   2          case 2: if(chazhi<327)                                //·Å´ó22.276µÄÇé¿öÏÂ£¬²îÖµÐ¡ÓÚ327£¬¸Ä±ä·Å´óÎª280±¶
+ 580   2                    da=3;
+ 581   2                  else if(chazhi>3970)                          //
+ 582   2                    da=1;
+ 583   2                  break;
+ 584   2          case 3: if(chazhi>3970)                               //µçÔ´µçÑ¹Îª3.3V,·å·åÖµ³¬¹ý´óÔ¼3.05V£¬¼õÐ¡·Å´ó±¶Êý
+ 585   2                    da=2;
+ 586   2                  break;
+ 587   2        }
+ 588   1      
+ 589   1        if(da!=4)                                               
+ 590   1        { 
+ 591   2          fangda=da;
+ 592   2          tiaofangda();                                         //µ÷·Å´ó×´Ì¬  
+ 593   2          return;                                               //ÍË³ö£¬µÈ´ýÏÂÒ»¸ö²¨ÐÎµÄ0¶ÈÖØÐÂ¿ªÊ¼²É¼¯   
+ 594   2        }
+ 595   1      
+ 596   1        if(tongdao)
+ 597   1        {
+ 598   2          switch(fangda)                                        //¼ÇÂ¼»ù×¼Í¨µÀÕæÊµÕñ·ù
+ 599   2          {
+ 600   3            case 0: refxx=chazhi;break;
+ 601   3            case 1: refxx=(float)chazhi/11;break;
+ 602   3            case 2: refxx=(float)chazhi/22.276;break;
+ 603   3            case 3: refxx=(float)chazhi/245;break;
+ 604   3          }
+ 605   2          bizhibiaozhi=1;
+ 606   2        }
+ 607   1        else
+ 608   1        {
+ 609   2          switch(fangda)                                        //¼ÇÂ¼±»²âÍ¨µÀÕæÊµÕñ·ù
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 11  
+
+ 610   2          {
+ 611   3            case 0: lcrxx=chazhi;break;
+ 612   3            case 1: lcrxx=(float)chazhi/11;break;
+ 613   3            case 2: lcrxx=(float)chazhi/22.276;break;
+ 614   3            case 3: lcrxx=(float)chazhi/245;break;
+ 615   3          }
+ 616   2        
+ 617   2          if(bizhibiaozhi)                                      //²É¼¯Íê³É1ÂÖ²Å¼ÆËã±ÈÖµ
+ 618   2          {
+ 619   3            bizhibiaozhi=0;                       
+ 620   3      
+ 621   3            bizhi=(u16)(lcrxx*10000/(lcrxx+refxx));             //¼ÆËã±ÈÖµ
+ 622   3                                                                //·å·åÖµ±ÈÖµ99.999%Éýµµ
+ 623   3            if(bizhi>9990)                                      //µç×è´óÓÚ200r£¬ÇÐ»»µ½100rµµ
+ 624   3            {
+ 625   4              if(dianzudang<2)
+ 626   4              {
+ 627   5                dianzudang++;
+ 628   5                tiaodianzu();                                   //µ÷´óµç×èµµ
+ 629   5                return;
+ 630   5              }
+ 631   4            }
+ 632   3            else if(bizhi<4900)                         
+ 633   3            {
+ 634   4              if(dianzudang)
+ 635   4              {
+ 636   5                dianzudang--;
+ 637   5                tiaodianzu();                                   //¼õÐ¡µç×èµµ
+ 638   5                return;
+ 639   5              }
+ 640   4            }
+ 641   3          }
+ 642   2        }
+ 643   1      
+ 644   1        if(tongdao)                                             //ÒÔÉÏÅÐ¶Ï¶¼²»³ÉÁ¢£¬¼ÇÂ¼·Å´ó×´Ì¬
+ 645   1          refx = fangda;
+ 646   1        else 
+ 647   1          lcrx = fangda;
+ 648   1        xiangminjianbo();                                       //ÏàÃô¼ì²¨
+ 649   1      }
+ 650          
+ 651          void shujucaiji(void)
+ 652          {   
+ 653   1        int ji;                                                 //Ñ­»·ÓÃ
+ 654   1        lingdian=0;                                             //ÁãµãÇåÁã£¬ÓÃÓÚ¼ÆËãÖÐµã                                
+ 655   1        for(ji=0;ji<shujuliang;ji++)
+ 656   1          lingdian+=adcshuzu[ji];
+ 657   1        xiangminjianbo();                                       //ÏàÃô¼ì²¨
+ 658   1      }
+ 659          
+ 660          void xianshixiangwei(float x)
+ 661          {
+ 662   1        int xiang;
+ 663   1        xiang = x * 57.29578;                                   //ÏàÎ»²î*(180/3.1415926)  
+ 664   1        while(xiang>=180)
+ 665   1          xiang-=360;
+ 666   1        while(xiang<=-180)
+ 667   1          xiang+=360;
+ 668   1      
+ 669   1        if(xiang>90)
+ 670   1          xiang-=180;
+ 671   1        else if(xiang<-90)
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 12  
+
+ 672   1          xiang+=180;   
+ 673   1      
+ 674   1        shuzu[0]='*';                                           //Êµ¼Ê½¨×ÖÄ£µÄÊ±ºòÊÇ¦È
+ 675   1        shuzu[1]=':';                                           //
+ 676   1        if(xiang<0)
+ 677   1        {
+ 678   2          shuzu[2]='-';
+ 679   2          xiang=-xiang;
+ 680   2        }
+ 681   1        else
+ 682   1          shuzu[2]=0x20;  
+ 683   1        shuzu[3]=xiang/10%10+0x30;
+ 684   1        shuzu[4]=xiang%10+'0';
+ 685   1        shuzu[5]=0x27;                                          //Êµ¼Ê½¨×ÖÄ£µÄÊ±ºòÊÇ¡ã
+ 686   1        shuzu[6]=' ';
+ 687   1        shuzu[7]=0;
+ 688   1        zifu8x8(0,1,shuzu);
+ 689   1      }
+ 690          
+ 691          void xianshirongzhi(void)
+ 692          {
+ 693   1        float cd;
+ 694   1        dianzu=dianzu<0?-dianzu:dianzu;
+ 695   1        diankang=diankang<0?-diankang:diankang;
+ 696   1        cd=dianzu/diankang;
+ 697   1        shuzu[0]='D';
+ 698   1        shuzu[1]=':';
+ 699   1        shuzizhuanzifu(shuzu+2,6,cd);
+ 700   1        zifu8x8(0,4,shuzu);
+ 701   1      
+ 702   1        if(pinlv)
+ 703   1          cd=1.0/(diankang*628.3185);                           //1/(2¦Ðfr)
+ 704   1        else 
+ 705   1          cd=1.0/(diankang*6283.185);                           //1K
+ 706   1      
+ 707   1        shuzu[0]='C';
+ 708   1        shuzu[1]=':';
+ 709   1        if(cd<1e-9)
+ 710   1        {
+ 711   2          cd*=1e12;
+ 712   2          shuzizhuanzifu(shuzu+2,4,cd);
+ 713   2          shuzu[6]='p';
+ 714   2        }
+ 715   1        else if(cd<1e-6)                                        //0.000000100
+ 716   1        {
+ 717   2          cd*=1e9;                                              //Ð¡ÓÚ1uFÏÔÊ¾nF
+ 718   2          shuzizhuanzifu(shuzu+2,4,cd);
+ 719   2          shuzu[6]='n';
+ 720   2        }
+ 721   1        else if(cd<1e-3)                                        //0.000100
+ 722   1        {
+ 723   2          cd*=1e6;                                              //Ð¡ÓÚ1ºÁ·¨ÏÔÊ¾uF
+ 724   2          shuzizhuanzifu(shuzu+2,4,cd);
+ 725   2          shuzu[6]='u';
+ 726   2        }
+ 727   1        else if(cd<1)                                           //0.00047
+ 728   1        {
+ 729   2          cd*=1e3;                                              //³ËÒÔ1000£¬ÓÃÀ´ÏÔÊ¾mF
+ 730   2          shuzizhuanzifu(shuzu+2,4,cd);
+ 731   2          shuzu[6]='m';
+ 732   2        }
+ 733   1        else 
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 13  
+
+ 734   1          shuzizhuanzifu(shuzu+2,5,cd);
+ 735   1        shuzu[7]='F';
+ 736   1        zifu8x8(0,5,shuzu);
+ 737   1      }
+ 738          
+ 739          void xianshiganliang(void)
+ 740          {
+ 741   1        float lq;
+ 742   1        dianzu=dianzu<0?-dianzu:dianzu;
+ 743   1        diankang=diankang<0?-diankang:diankang;
+ 744   1        lq=diankang/dianzu;
+ 745   1        shuzu[0]='Q';
+ 746   1        shuzu[1]=':';
+ 747   1        shuzizhuanzifu(shuzu+2,6,lq);
+ 748   1        zifu8x8(0,4,shuzu); 
+ 749   1      
+ 750   1        if(pinlv)
+ 751   1          lq=diankang/628.3185;
+ 752   1        else
+ 753   1          lq=diankang/6283.185;                             //r/2¦Ðf
+ 754   1      
+ 755   1        shuzu[0]='L';
+ 756   1        shuzu[1]=':';
+ 757   1        if(lq<1e-6)
+ 758   1        {
+ 759   2          lq*=1e9;                                          //Ð¡ÓÚ1uHÏÔÊ¾nH
+ 760   2          shuzizhuanzifu(shuzu+2,4,lq);
+ 761   2          shuzu[6]='n';     
+ 762   2        } 
+ 763   1        else if(lq<1e-3)
+ 764   1        {
+ 765   2          lq*=1e6;                                          //Ð¡ÓÚ1mHÏÔÊ¾uH
+ 766   2          shuzizhuanzifu(shuzu+2,4,lq);
+ 767   2          shuzu[6]='u';     
+ 768   2        }
+ 769   1        else if(lq<1)
+ 770   1        {
+ 771   2          lq*=1e3;                                          //Ð¡ÓÚ1HÏÔÊ¾mH
+ 772   2          shuzizhuanzifu(shuzu+2,4,lq);
+ 773   2          shuzu[6]='m'; 
+ 774   2        }   
+ 775   1        else
+ 776   1          shuzizhuanzifu(shuzu+2,5,lq);
+ 777   1        shuzu[7]='H'; 
+ 778   1        zifu8x8(0,5,shuzu);
+ 779   1      }
+ 780          
+ 781          void jisuanzukang(void)
+ 782          { 
+ 783   1        float fenmu;                                    
+ 784   1        fenmu=ref.shi*ref.shi+ref.xu*ref.xu;                            //¹«¹²·ÖÄ¸
+ 785   1        dianzu=(ref.shi*lcr.shi+ref.xu*lcr.xu)/fenmu;                   //µÃµ½Êµ²¿
+ 786   1        diankang=(lcr.xu*ref.shi-lcr.shi*ref.xu)/fenmu;                 //µÃµ½Ðé²¿
+ 787   1        
+ 788   1        fenmu=dianzu;                                                   //±£´æÒ»ÏÂ£¬·ñÔòÏàÎ»Êµ²¿¼ÆËã¹ý³ÌÖÐ±äÁË
+ 789   1        switch(lcrfangda)                                               //ÏàÎ»²¹³¥
+ 790   1        {
+ 791   2          case 0: switch(reffangda)           
+ 792   2                  {     
+ 793   3                    case 1: dianzu=dianzu*xiangcos.x11x1+diankang*xiangsin.x11x1;
+ 794   3                            diankang=-fenmu*xiangsin.x11x1+diankang*xiangcos.x11x1;
+ 795   3                            dianzu*=xishu.x11x1;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 14  
+
+ 796   3                            diankang*=xishu.x11x1;
+ 797   3                            break;
+ 798   3                    case 2: dianzu=dianzu*xiangcos.x22x1+diankang*xiangsin.x22x1;
+ 799   3                            diankang=-fenmu*xiangsin.x22x1+diankang*xiangcos.x22x1;
+ 800   3                            dianzu*=xishu.x22x1;
+ 801   3                            diankang*=xishu.x22x1;
+ 802   3                            break;
+ 803   3                    case 3: dianzu=dianzu*xiangcos.x245x1+diankang*xiangsin.x245x1;
+ 804   3                            diankang=-fenmu*xiangsin.x245x1+diankang*xiangcos.x245x1;
+ 805   3                            dianzu*=xishu.x245x1;
+ 806   3                            diankang*=xishu.x245x1;
+ 807   3                            break;
+ 808   3                    default:break;                                      //¶¼·Å´óÍ¬ÑùµÄ±¶ÊýµÈÓÚÃ»·Å´ó£¬ÏàÎ»Ò²Ò»ÖÂ¡£²»ÓÃËã      
+ 809   3                  }
+ 810   2                  break;
+ 811   2          case 1: switch(reffangda)
+ 812   2                  {
+ 813   3                    case 0: dianzu=dianzu*xiangcos.x1x11+diankang*xiangsin.x1x11;
+ 814   3                            diankang=-fenmu*xiangsin.x1x11+diankang*xiangcos.x1x11;
+ 815   3                            dianzu*=xishu.x1x11;
+ 816   3                            diankang*=xishu.x1x11;
+ 817   3                            break;    
+ 818   3                    case 2: dianzu=dianzu*xiangcos.x22x11+diankang*xiangsin.x22x11;
+ 819   3                            diankang=-fenmu*xiangsin.x22x11+diankang*xiangcos.x22x11;
+ 820   3                            dianzu*=xishu.x22x11;
+ 821   3                            diankang*=xishu.x22x11;
+ 822   3                            break;  
+ 823   3                    case 3: dianzu=dianzu*xiangcos.x245x11+diankang*xiangsin.x245x11;
+ 824   3                            diankang=-fenmu*xiangsin.x245x11+diankang*xiangcos.x245x11;
+ 825   3                            dianzu*=xishu.x245x11;
+ 826   3                            diankang*=xishu.x245x11;
+ 827   3                            break;  
+ 828   3                    default:break;
+ 829   3                  }
+ 830   2                  break;
+ 831   2          case 2: switch(reffangda)
+ 832   2                  {
+ 833   3                    case 0: dianzu=dianzu*xiangcos.x1x22+diankang*xiangsin.x1x22;
+ 834   3                            diankang=-fenmu*xiangsin.x1x22+diankang*xiangcos.x1x22;
+ 835   3                            dianzu*=xishu.x1x22;
+ 836   3                            diankang*=xishu.x1x22;
+ 837   3                            break;  
+ 838   3                    case 1: dianzu=dianzu*xiangcos.x11x22+diankang*xiangsin.x11x22;
+ 839   3                            diankang=-fenmu*xiangsin.x11x22+diankang*xiangcos.x11x22;
+ 840   3                            dianzu*=xishu.x11x22;
+ 841   3                            diankang*=xishu.x11x22;
+ 842   3                            break;  
+ 843   3                    case 3: dianzu=dianzu*xiangcos.x245x22+diankang*xiangsin.x245x22;
+ 844   3                            diankang=-fenmu*xiangsin.x245x22+diankang*xiangcos.x245x22;
+ 845   3                            dianzu*=xishu.x245x22;
+ 846   3                            diankang*=xishu.x245x22;
+ 847   3                    default:break;
+ 848   3                  }
+ 849   2                  break;
+ 850   2          case 3: switch(reffangda)
+ 851   2                  {
+ 852   3                    case 0: dianzu=dianzu*xiangcos.x1x245+diankang*xiangsin.x1x245;
+ 853   3                            diankang=-fenmu*xiangsin.x1x245+diankang*xiangcos.x1x245;
+ 854   3                            dianzu*=xishu.x1x245;
+ 855   3                            diankang*=xishu.x1x245;
+ 856   3                            break;
+ 857   3                    case 1: dianzu=dianzu*xiangcos.x11x245+diankang*xiangsin.x11x245;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 15  
+
+ 858   3                            diankang=-fenmu*xiangsin.x11x245+diankang*xiangcos.x11x245;
+ 859   3                            dianzu*=xishu.x11x245;
+ 860   3                            diankang*=xishu.x11x245;
+ 861   3                            break;
+ 862   3                    case 2: dianzu=dianzu*xiangcos.x22x245+diankang*xiangsin.x22x245;
+ 863   3                            diankang=-fenmu*xiangsin.x22x245+diankang*xiangcos.x22x245;
+ 864   3                            dianzu*=xishu.x22x245;
+ 865   3                            diankang*=xishu.x22x245;
+ 866   3                            break;
+ 867   3                    default:break;
+ 868   3                  }
+ 869   2                  break;
+ 870   2        } 
+ 871   1        
+ 872   1        if(!pinlv)                                                      //¶ÌÂ·²ÎÊý
+ 873   1        { 
+ 874   2          dianzu-=duanlu1k.shi;                                         //¼õ1K´®Áª×è¿¹
+ 875   2          diankang-=duanlu1k.xu;
+ 876   2        }
+ 877   1        else
+ 878   1        {
+ 879   2          dianzu-=duanlu100.shi;                                        //¼õ100HZ´®Áª×è¿¹
+ 880   2          diankang-=duanlu100.xu;
+ 881   2        } 
+ 882   1        
+ 883   1        fenmu=dianzu*dianzu+diankang*diankang;                          //ÏÈ×ªÎªµ¼ÄÉÔÙ¼õ¿ªÂ·²ÎÊý
+ 884   1        dianzu/=fenmu;                                                  //Êµ²¿µ¼ÄÉ
+ 885   1        diankang=-diankang/fenmu;                                       //µ¼ÄÉÐé²¿
+ 886   1        if(!pinlv)
+ 887   1        {
+ 888   2          dianzu-=kailu1k.shi;                                          //¼õ1KHZ²¢Áª×è¿¹
+ 889   2          diankang-=kailu1k.xu;
+ 890   2        }
+ 891   1        else
+ 892   1        {
+ 893   2          dianzu-=kailu100.shi;                                         //¼õ100HZ²¢Áª×è¿¹
+ 894   2          diankang-=kailu100.xu;
+ 895   2        } 
+ 896   1        fenmu=dianzu*dianzu+diankang*diankang;                          //ÖØÐÂ¼ÆËã·ÖÄ¸  
+ 897   1        dianzu/=fenmu;                                                  //×ª»ØÊµ²¿
+ 898   1        diankang=-diankang/fenmu;                                       //×ª»ØÊµ¼ÊÐé²¿
+ 899   1      
+ 900   1        if(!dianzudang)                                                 //³ËÒÔ»ù×¼µç×è
+ 901   1        {
+ 902   2          dianzu*=jizhun.r1;                                            //»ù×¼µç×è1Å·
+ 903   2          diankang*=jizhun.r1;                                          //
+ 904   2        }
+ 905   1        if(dianzudang==1)                                                 
+ 906   1        {
+ 907   2          dianzu*=jizhun.r100;                                          //»ù×¼µç×è100Å·
+ 908   2          diankang*=jizhun.r100;                                        //
+ 909   2        }
+ 910   1        else if(dianzudang==2)  
+ 911   1        {
+ 912   2          dianzu*=jizhun.r10k;                                          //³Ë»ù×¼µç×è10k
+ 913   2          diankang*=jizhun.r10k;                                        //
+ 914   2        } 
+ 915   1          
+ 916   1        fenmu=atan2(diankang,dianzu);                                   //Õâ¸ö±äÁ¿ÔÝ´úÏàÎ»¡£µÃµ½ÏàÎ»
+ 917   1        xianshixiangwei(fenmu);                                         //ÏÔÊ¾ÏàÎ»
+ 918   1        
+ 919   1        fenmu=sqrt(dianzu*dianzu+diankang*diankang);                    //µÃµ½×è¿¹,Õâ¸ö±äÁ¿ÔÝÊ±ÓÃ²»×ÅÁË£¬ÔÝ´ú×è¿¹
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 16  
+
+ 920   1                                    
+ 921   1        switch(leixing)
+ 922   1        {
+ 923   2          case 0: shuzu[0]='Z';
+ 924   2                  shuzu[1]=':';
+ 925   2                  if(fenmu<1)
+ 926   2                  {
+ 927   3                    fenmu*=1000;                                        //±äÁ¿¶¨Òå¶àÁË»áÕ¼ÓÃÓÀ¾ÃRAM£¬·´¸´ÀûÓÃ
+ 928   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 929   3                    shuzu[6]='m';                                       //ÏÔÊ¾ºÁÅ·
+ 930   3                  }
+ 931   2                  else if(fenmu<100000)                                 //Ð¡ÓÚ100KÏÔÊ¾¦¸
+ 932   2                    shuzizhuanzifu(shuzu+2,5,fenmu);
+ 933   2                  else 
+ 934   2                  { 
+ 935   3                    fenmu/=1000;
+ 936   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 937   3                    shuzu[6]='k';                                       //ÏÔÊ¾Ç§Å·
+ 938   3                  }
+ 939   2                  shuzu[7]='@';                                         //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+ 940   2                  shuzu[8]=0;
+ 941   2                  zifu8x16(0,2,shuzu);
+ 942   2                  
+ 943   2                  shuzu[0]='R';
+ 944   2                  shuzu[1]=':';
+ 945   2                  if(dianzu<1)
+ 946   2                  {
+ 947   3                    fenmu=dianzu*1000;
+ 948   3                    shuzizhuanzifu(shuzu+2,4,fenmu);                    //»¹¿ÉÒÔ½Ó×ÅÓÃ
+ 949   3                    shuzu[6]='m';                                       //ÏÔÊ¾ºÁÅ·
+ 950   3                  }
+ 951   2                  else if(dianzu<100000)
+ 952   2                    shuzizhuanzifu(shuzu+2,5,dianzu);
+ 953   2                  else 
+ 954   2                  { 
+ 955   3                    fenmu=dianzu/1000;
+ 956   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 957   3                    shuzu[6]='k';                                       //ÏÔÊ¾Ç§Å·
+ 958   3                  }
+ 959   2                  shuzu[7]='@';                                         //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+ 960   2                  shuzu[8]=0;
+ 961   2                  zifu8x16(0,4,shuzu);
+ 962   2                  break;
+ 963   2          case 1: shuzu[0]='Z';
+ 964   2                  shuzu[1]=':';
+ 965   2                  if(fenmu<1)
+ 966   2                  {
+ 967   3                    fenmu*=1000;
+ 968   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 969   3                    shuzu[6]='m';                                     //ÏÔÊ¾ºÁÅ·
+ 970   3                  }
+ 971   2                  else if(fenmu<100000)
+ 972   2                    shuzizhuanzifu(shuzu+2,5,fenmu);
+ 973   2                  else 
+ 974   2                  { 
+ 975   3                    fenmu/=1000;
+ 976   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 977   3                    shuzu[6]='k';                                     //ÏÔÊ¾Ç§Å·
+ 978   3                  }
+ 979   2                  shuzu[7]='@';                                       //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+ 980   2                  shuzu[8]=0;
+ 981   2                  zifu8x8(0,2,shuzu);
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 17  
+
+ 982   2      
+ 983   2                  shuzu[0]='R';
+ 984   2                  shuzu[1]=':';
+ 985   2                  if(dianzu<1)
+ 986   2                  {
+ 987   3                    fenmu=dianzu*1000;
+ 988   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 989   3                    shuzu[6]='m';                                     //ÏÔÊ¾ºÁÅ·
+ 990   3                  }
+ 991   2                  else if(dianzu<100000)
+ 992   2                    shuzizhuanzifu(shuzu+2,5,dianzu);
+ 993   2                  else 
+ 994   2                  { 
+ 995   3                    fenmu=dianzu/1000;
+ 996   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+ 997   3                    shuzu[6]='k';                                     //ÏÔÊ¾Ç§Å·
+ 998   3                  }
+ 999   2                  shuzu[7]='@';                                       //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+1000   2                  shuzu[8]=0;
+1001   2                  zifu8x8(0,3,shuzu);
+1002   2                  xianshirongzhi();                                   //ÏÔÊ¾ÈÝÖµ
+1003   2                  break;
+1004   2          case 2: shuzu[0]='Z';
+1005   2                  shuzu[1]=':';
+1006   2                  if(fenmu<1)
+1007   2                  {
+1008   3                    fenmu*=1000;
+1009   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+1010   3                    shuzu[6]='m';                                     //ÏÔÊ¾ºÁÅ·
+1011   3                  }
+1012   2                  else if(fenmu<100000)
+1013   2                    shuzizhuanzifu(shuzu+2,5,fenmu);
+1014   2                  else 
+1015   2                  { 
+1016   3                    fenmu/=1000;
+1017   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+1018   3                    shuzu[6]='k';                                     //ÏÔÊ¾Ç§Å·
+1019   3                  }
+1020   2                  shuzu[7]='@';                                       //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+1021   2                  shuzu[8]=0;
+1022   2                  zifu8x8(0,2,shuzu);
+1023   2        
+1024   2                  shuzu[0]='R';
+1025   2                  shuzu[1]=':';
+1026   2                  if(dianzu<1)
+1027   2                  {
+1028   3                    fenmu=dianzu*1000;
+1029   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+1030   3                    shuzu[6]='m';                                     //ÏÔÊ¾ºÁÅ·
+1031   3                  }
+1032   2                  else if(dianzu<100000)
+1033   2                    shuzizhuanzifu(shuzu+2,5,dianzu);
+1034   2                  else 
+1035   2                  { 
+1036   3                    fenmu=dianzu/1000;
+1037   3                    shuzizhuanzifu(shuzu+2,4,fenmu);
+1038   3                    shuzu[6]='k';                                     //ÏÔÊ¾Ç§Å·
+1039   3                  }
+1040   2                  shuzu[7]='@';                                       //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+1041   2                  shuzu[8]=0;
+1042   2                  zifu8x8(0,3,shuzu);
+1043   2                  xianshiganliang();                                  //ÏÔÊ¾¸ÐÁ¿
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 18  
+
+1044   2                  break;
+1045   2        }
+1046   1      }
+1047          
+1048          void jizhunjiaozhun(void)                                       //Ð£×¼»ù×¼µç×è
+1049          {
+1050   1        float fenmu;                                    
+1051   1        fenmu=ref.shi*ref.shi+ref.xu*ref.xu;                          //¹«¹²·ÖÄ¸
+1052   1        dianzu=(ref.shi*lcr.shi+ref.xu*lcr.xu)/fenmu;                 //µÃµ½Êµ²¿
+1053   1        zifu8x16(0,3,"R:");                                           //µçÂ·±¾Éí»ù±¾Ã»ÏàÎ»²î£¬Ð£×¼»ù×¼µç×è¸üÃ»ÓÐÏàÎ»²î£¬Ö»ÒªÊµ²¿¼´¿É
+1054   1        switch(jiaozhunbuzhou)
+1055   1        {
+1056   2          case 0:xishux=1.0/dianzu;break;                             //1R»ù×¼µç×è×èÖµ    
+1057   2          case 1:xishux=100.0/dianzu;break;                           //100R»ù×¼µç×è×èÖµ
+1058   2          case 2:xishux=10000.0/dianzu;break;                         //10k»ù×¼µç×è×èÖµ           
+1059   2        }
+1060   1        shuzizhuanzifu(shuzu,5,xishux);         
+1061   1        zifu8x16(16,3,shuzu);
+1062   1        xianshizifu8x16(56,3,'@');                                    //ÏÔÊ¾Êµ¼Ê»ù×¼µç×è×èÖµ
+1063   1      }
+1064          
+1065          void xishujiaozhun(void)                                        //ÏµÊýÐ£×¼¼õÏàÎ»Ð£×¼
+1066          { 
+1067   1        float fenmu,zukang;                                   
+1068   1        fenmu=ref.shi*ref.shi+ref.xu*ref.xu;                          //¹«¹²·ÖÄ¸
+1069   1        dianzu=(ref.shi*lcr.shi+ref.xu*lcr.xu)/fenmu;                 //µÃµ½Êµ²¿
+1070   1        diankang=(lcr.xu*ref.shi-lcr.shi*ref.xu)/fenmu;               //µÃµ½Ðé²¿
+1071   1        zukang=sqrt(dianzu*dianzu+diankang*diankang);                 //¼ÆËã×è¿¹
+1072   1      
+1073   1        shuzu[0]='R';
+1074   1        shuzu[1]=':';
+1075   1        shuzizhuanzifu(shuzu+2,5,zukang);                             //Êý×Ö×ª×Ö·û  
+1076   1        shuzu[7]='@';                                                 //Êµ¼Ê½¨×ÖÄ£ÊÇ¦¸
+1077   1        zifu8x8(0,4,shuzu);                                           //ÏÔÊ¾µ½µÚËÄÐÐ  
+1078   1      
+1079   1        dianzu/=zukang;                                               //cos(phi) = R / |Z|
+1080   1        diankang/=zukang;                                             //sin(phi)=X/Z;
+1081   1      
+1082   1        if(!pinlv)                                                    //¶ÌÂ·²ÎÊý
+1083   1        { 
+1084   2          dianzu-=duanlu1k.shi;                                       //¼õ1K´®Áª×è¿¹
+1085   2          diankang-=duanlu1k.xu;
+1086   2        }
+1087   1        else
+1088   1        {
+1089   2          dianzu-=duanlu100.shi;                                      //¼õ100HZ´®Áª×è¿¹
+1090   2          diankang-=duanlu100.xu;
+1091   2        } 
+1092   1      
+1093   1        dianzu*=jizhun.r1;                                            //³ËÒÔ»ù×¼µç×èµÃµ½Êµ¼Ê×èÖµ
+1094   1        diankang*=jizhun.r1;                                          //Ð£×¼¾ÍÓÃ1R£¬ÒòÎª·Å´ó±¶ÊýÊÇÒ»ÑùµÄ£¬1Å·µµµçÁ÷×î´ó£¬¸ÉÈÅ×îÐ¡
+1095   1      
+1096   1        fenmu=atan2(diankang,dianzu);                                 //Õâ¸ö±äÁ¿ÔÝ´úÏàÎ»¡£µÃµ½ÏàÎ»
+1097   1        xianshixiangwei(fenmu);                                       //ÏÔÊ¾ÏàÎ»
+1098   1            
+1099   1        switch(jiaozhunbuzhou)
+1100   1        {                                             
+1101   2          case 0: xishux=10.0/zukang;break;                           //x11x1 10¦¸
+1102   2          case 1: xishux=100.0/zukang;break;                          //x22x1 100¦¸ 
+1103   2          case 2: xishux=100.0/zukang;break;                          //x245x1 100¦¸                                                    
+1104   2          case 3: xishux=1.0/zukang;break;                            //x1x11 1¦¸                                                 
+1105   2          case 4: xishux=1.0/zukang;break;                            //x22x11 1¦¸          
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 19  
+
+1106   2          case 5: xishux=10.0/zukang;break;                           //x245x11 10¦¸                                              
+1107   2          case 6: xishux=1.0/zukang;break;                            //x1x22 1¦¸                                                       
+1108   2          case 7: xishux=1.0/zukang;break;                            //x11x22 1¦¸  
+1109   2          case 8: xishux=10.0/zukang;break;                           //x245x22 10¦¸      
+1110   2          case 9: xishux=0.1/zukang;break;                            //x1x245 0.1¦¸                                                        
+1111   2          case 10:xishux=0.1/zukang;break;                            //x11x245 0.1¦¸                                                     
+1112   2          case 11:xishux=0.1/zukang;break;                            //x22x245 0.1¦¸                                                     
+1113   2          default:break;
+1114   2        }
+1115   1        shuzizhuanzifu(shuzu,8,xishux);                               //Êý×Ö×ª×Ö·û
+1116   1        zifu8x8(0,5,shuzu);                                           //ÏÔÊ¾ÏµÊý
+1117   1      }
+1118          
+1119          void duanlujiaozhun(void)                                       //¶ÌÂ·Ð£×¼
+1120          {       
+1121   1        long fenmu;                                   
+1122   1        fenmu=ref.shi*ref.shi+ref.xu*ref.xu;                          //¹«¹²·ÖÄ¸
+1123   1        dianzu=(ref.shi*lcr.shi+ref.xu*lcr.xu)/fenmu;                 //µÃµ½µç×è
+1124   1        diankang=(lcr.xu*ref.shi-lcr.shi*ref.xu)/fenmu;               //µÃµ½µç¿¹
+1125   1        dianzu*=xishu.x22x245;
+1126   1        diankang*=xishu.x22x245;
+1127   1        zifu8x8(0,4,"R:");
+1128   1        zifu8x8(0,5,"X:");
+1129   1        if(pinlv)
+1130   1        {
+1131   2          duanlu100.shi=dianzu;
+1132   2          duanlu100.xu=diankang;
+1133   2        }
+1134   1        else 
+1135   1        {
+1136   2          duanlu1k.shi=dianzu;
+1137   2          duanlu1k.xu=diankang;
+1138   2        }
+1139   1        shuzizhuanzifu(shuzu,6,dianzu);                               //ÏÔÊ¾´®Áªµç×è
+1140   1        zifu8x8(16,4,shuzu);
+1141   1        shuzizhuanzifu(shuzu,6,diankang);                           
+1142   1        zifu8x8(16,5,shuzu);                                          //ÏÔÊ¾´®Áªµç¿¹
+1143   1      }
+1144          
+1145          void kailujiaozhun(void)                                        //¿ªÂ·Ð£×¼
+1146          { 
+1147   1        float zukang,zu,kang;
+1148   1        zukang=ref.shi*ref.shi+ref.xu*ref.xu;                         //¹«¹²·ÖÄ¸
+1149   1        zifu8x8(0,1,"Z:");
+1150   1        zifu8x8(0,4,"R:");
+1151   1        zifu8x8(0,5,"X:");
+1152   1        if(zukang < 1e-9)                                             //ÄÇÃ´¿ªÂ·×è¿¹´óÓÚ1G¦¸
+1153   1        { 
+1154   2          if(!pinlv)
+1155   2          {
+1156   3            kailu1k.shi = 0;
+1157   3            kailu1k.xu = 0;
+1158   3          }
+1159   2          else
+1160   2          {
+1161   3            kailu100.shi = 0;
+1162   3            kailu100.xu = 0;
+1163   3          }
+1164   2          zifu8x8(0,4,"      0 ");
+1165   2          zifu8x8(0,5,"      0 ");
+1166   2          return;
+1167   2        }
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 20  
+
+1168   1        
+1169   1        dianzu=(ref.shi*lcr.shi+ref.xu*lcr.xu)/zukang;                      //µÃµ½Êµ²¿
+1170   1        diankang=(lcr.xu*ref.shi-lcr.shi*ref.xu)/zukang;                    //µÃµ½Ðé²¿,ÏÈ²»³Ë£¬²»È»10K¿ª·½³¬³ö¸¡µã¾«¶È
+1171   1        zukang=dianzu*dianzu+diankang*diankang;   
+1172   1        if(zukang<1e-10)                                                    //´óÓÚ10G
+1173   1        {
+1174   2          if(!pinlv)
+1175   2          {
+1176   3            kailu1k.shi = 0;
+1177   3            kailu1k.xu = 0;
+1178   3          }
+1179   2          else
+1180   2          {
+1181   3            kailu100.shi = 0;
+1182   3            kailu100.xu = 0;
+1183   3          }
+1184   2          zifu8x8(0,4,"      0 ");
+1185   2          zifu8x8(0,5,"      0 ");
+1186   2        }
+1187   1        else
+1188   1        {
+1189   2          if(pinlv)
+1190   2          {
+1191   3            zu=kailu100.shi=dianzu/zukang/(xishu.x245x1*jizhun.r10k);             //×ªµ¼ÄÉ
+1192   3            kang=kailu100.xu=-diankang/zukang/(xishu.x245x1*jizhun.r10k);
+1193   3            zukang=1.0/(kailu100.shi*kailu100.shi+kailu100.xu*kailu100.xu); 
+1194   3          }
+1195   2          else
+1196   2          {
+1197   3            zu=kailu1k.shi=dianzu/zukang/(xishu.x245x1*jizhun.r10k);              //×ªµ¼ÄÉ
+1198   3            kang=kailu1k.xu=-diankang/zukang/(xishu.x245x1*jizhun.r10k);
+1199   3            zukang=1.0/(kailu1k.shi*kailu1k.shi+kailu1k.xu*kailu1k.xu); 
+1200   3          } 
+1201   2          shuzizhuanzifu(shuzu,6,zu);
+1202   2          zifu8x8(16,4,shuzu);
+1203   2          shuzizhuanzifu(shuzu,6,kang);
+1204   2          zifu8x8(16,5,shuzu);
+1205   2          if(zukang>1e9)
+1206   2          {
+1207   3            zukang/=1e9;
+1208   3            shuzizhuanzifu(shuzu,4,zukang);
+1209   3            shuzu[4]='G';
+1210   3            shuzu[5]='@';                                                   //×ÖÄ£½¨µÄÊÇ¦¸
+1211   3            shuzu[6]=0;
+1212   3            zifu8x8(16,1,shuzu);
+1213   3          }
+1214   2          else
+1215   2          {
+1216   3            zukang/=1e6;
+1217   3            shuzizhuanzifu(shuzu,4,zukang);
+1218   3            shuzu[4]='M';
+1219   3            shuzu[5]='@';                                                   //×ÖÄ£½¨µÄÊÇ¦¸
+1220   3            shuzu[6]=0;
+1221   3            zifu8x8(16,1,shuzu);
+1222   3          }
+1223   2        }   
+1224   1      }
+1225          
+1226          void saradc(void)                                                     //Ä£ÄâÖð´Î±Æ½üADC
+1227          {
+1228   1        static int xdata zhankongbi=4096;
+1229   1        static int xdata  bianbi=4096;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 21  
+
+1230   1      #ifdef kaiguan  
+                static u8 xdata ji=0;
+              #endif
+1233   1        u16 dianya;
+1234   1        
+1235   1        if(!caijiwancheng)
+1236   1        {
+1237   2          if(CMPCR1&1)                                        //Èç¹û±È½ÏÆ÷Êä³ö¸ß£¬´ú±íµç³ØµçÑ¹¸ßÓÚPWMÊä³ö
+1238   2            zhankongbi+=bianbi;                               //Õ¼¿Õ±È+±ä±È 
+1239   2          else
+1240   2            zhankongbi-=bianbi;                               //·ñÔòÕ¼¿Õ±È-±ä±È
+1241   2      
+1242   2          if(zhankongbi>8192)
+1243   2            zhankongbi=8192;                                  //ÏÞÖÆ×î´óÕ¼¿Õ±È      
+1244   2          else if(zhankongbi<0)
+1245   2            zhankongbi=0;                                     //ÏÞÖÆ×îÐ¡Õ¼¿Õ±È
+1246   2      
+1247   2          PWMB_CCR8=zhankongbi;                               //µ÷ÕûÕ¼¿Õ±È
+1248   2      
+1249   2          bianbi>>=1;                                         //±ä±È³ý2
+1250   2          if(bianbi==0)                                       //²É¼¯Íê³É
+1251   2            caijiwancheng=1;
+1252   2        }
+1253   1        else
+1254   1        {
+1255   2          dianya=vcc*PWMB_CCR8>>12;                           //ÏÂÒ»ÐÐÏÔÊ¾µçÑ¹£¬¼ÆËã³öµçÑ¹£¬°´¼üÇÐ»»ÏÔÊ¾
+1256   2      #ifdef kaiguan  
+                  if(dianya<3500)
+                  {
+                    ji++;
+                    if(ji>25)                                         //´óÔ¼30Ãë                    
+                    { 
+                      ji=0;
+                      onoff=0;                                        //ÈôÊÇÓÃÒ»¼ü¿ª¹Ø»ú£¬µçÁ¿µÍ×Ô¶¯¹Ø»ú
+                    }
+                  }
+                  else
+                    ji=0;
+              #endif
+1269   2          if(!moshi)                                          //½ø²âÁ¿½çÃæÏÔÊ¾
+1270   2          {   
+1271   3            xianshizifu4x8(44,0,dianya/1000%10);
+1272   3            xianshizifu4x8(48,0,13);                          //.
+1273   3            xianshizifu4x8(52,0,dianya/100%10);
+1274   3            xianshizifu4x8(56,0,dianya/10%10);
+1275   3            xianshizifu4x8(60,0,11);                          //V
+1276   3          }
+1277   2          zhankongbi=4096;                                    //Êµ¼ÊÕ¼¿Õ±È
+1278   2          bianbi=4096;    
+1279   2          PWMB_CCR8=4096;
+1280   2          caijiwancheng=0;                                    //ÖØ¸´²ÉÑù£¬´ó¸Å2.24ÃëË¢ÐÂÒ»´ÎÏÔÊ¾
+1281   2        }
+1282   1      }
+1283          
+1284          void shezhixianshi(void)
+1285          {
+1286   1        switch(shezhi)
+1287   1        {
+1288   2          case 0: hanzi(0,4,"»ù×¼Ð£×¼");break;
+1289   2          case 1: hanzi(0,4,"Ïµ”µÐ£×¼");break;
+1290   2          case 2: hanzi(0,4,"¶ÌÂ·Ð£×¼");break;
+1291   2          case 3: hanzi(0,4,"¿ªÂ·Ð£×¼");break;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 22  
+
+1292   2          case 4: hanzi(0,4,"»Ö¸´³ö³§");break;
+1293   2        }     
+1294   1      }
+1295          
+1296          void moshi0anjian(void)
+1297          {
+1298   1        switch(chufa)
+1299   1        {
+1300   2          case 1: chufa=0;
+1301   2                  leixing=0;
+1302   2                  tiaoleixing();                                  //²âµç×è
+1303   2                  break;
+1304   2          case 2: chufa=0;                                        
+1305   2                  leixing=1;
+1306   2                  tiaoleixing();                                  //²âµçÈÝ            
+1307   2                  break;
+1308   2          case 3: chufa=0;                    
+1309   2                  leixing=2;                                      //²âµç¸Ð
+1310   2                  tiaoleixing();
+1311   2                  break;  
+1312   2          case 4: chufa=0;                                        //µ÷ÆµÂÊ
+1313   2                  pinlv=~pinlv;
+1314   2                  tiaopinlv();
+1315   2                  break;  
+1316   2          case 5: chufa=0;                                        //ÇÐ»»Õñ·ù
+1317   2                  zhenfu--;
+1318   2                  if(zhenfu<1)
+1319   2                    zhenfu=6;
+1320   2                  tiaozhenfu();
+1321   2                  break;                                          
+1322   2          case 6: chufa=0;
+1323   2                  zhenfu++;
+1324   2                  if(zhenfu>6)
+1325   2                    zhenfu=1;
+1326   2                  tiaozhenfu();
+1327   2                  break;                                          //Ä£Ê½0£¬·µ»Ø¼ü³¤°´ÎÞÐ§
+1328   2          case 7: chufa=0;                                        //½øÈëÉèÖÃÄ£Ê½
+1329   2                  moshi=1;
+1330   2                  shezhi=0;
+1331   2                  qingping();
+1332   2                  zifu8x16(0,2,"<<");
+1333   2                  hanzi(16,2,"ÉèÖÃ");
+1334   2                  zifu8x16(48,2,">>");
+1335   2                  shezhixianshi();  
+1336   2                  break;
+1337   2          case 8: chufa=0;break;                                  //Ä£Ê½0£¬³¤°´Õâ¸ö´Ë¼üÎÞÐ§
+1338   2          default:break;
+1339   2        }
+1340   1      }
+1341          
+1342          void fanhuimoshi0(void)
+1343          {
+1344   1        qingping();
+1345   1        pinlv=0;                                                  //1K¼¤ÀøÔ´
+1346   1        tiaopinlv();
+1347   1        zhenfu=6;                                                 //×î´óÕñ·ù
+1348   1        tiaozhenfu();
+1349   1        moshi=0;                                                  //·µ»ØÄ£Ê½0
+1350   1      }
+1351          
+1352          void moshi2(void)
+1353          {
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 23  
+
+1354   1        switch(jiaozhunbuzhou)
+1355   1        {
+1356   2          case 0: hanzi(0,1,"Çë¼Ð");
+1357   2                  zifu8x16(32,1,"1@  ");                          //@½¨Ä£µÄÊ±ºòÊÇ¦¸
+1358   2                  dianzudang=0;
+1359   2                  tiaodianzu();                                   //Ä¬ÈÏµÚÒ»²½Ð£×¼1Rµç×è
+1360   2                  break;  
+1361   2          case 1: hanzi(0,1,"Çë¼Ð");
+1362   2                  zifu8x16(32,1,"100@");                          //@½¨Ä£µÄÊ±ºòÊÇ¦¸
+1363   2                  dianzudang=1;
+1364   2                  tiaodianzu();                                   //Ð£×¼100Rµç×è
+1365   2                  break;  
+1366   2          case 2: hanzi(0,1,"Çë¼Ð");
+1367   2                  zifu8x16(32,1,"10K@");                          //@½¨Ä£µÄÊ±ºòÊÇ¦¸
+1368   2                  dianzudang=2;
+1369   2                  tiaodianzu();                                   //Ð£×¼10k×ÔÉí»ù×¼µç×è
+1370   2                  break;  
+1371   2          case 3: hanzi(0,1,"Ð£×¼Íê³É");break;
+1372   2        }
+1373   1        zifu8x16(0,3,"        ");
+1374   1        zifu8x8(0,5,"<< ok >>");
+1375   1      }
+1376          
+1377          void moshi2anjian(void)
+1378          {
+1379   1        switch(chufa)
+1380   1        {
+1381   2          case 1: chufa=0;
+1382   2                  jiaozhunbuzhou--;                               //µ÷½ÚÐ£×¼Î»ÖÃ
+1383   2                  if(jiaozhunbuzhou<0)
+1384   2                    jiaozhunbuzhou=3;
+1385   2                  moshi2();
+1386   2                  break;  
+1387   2          case 2: chufa=0;
+1388   2                  jiaozhunbuzhou++;
+1389   2                  jiaozhunbuzhou&=3;
+1390   2                  moshi2();           
+1391   2                  break;
+1392   2          case 3: chufa=0;
+1393   2                  switch(jiaozhunbuzhou)
+1394   2                  {
+1395   3                    case 0: jizhun.r1=xishux;break;
+1396   3                    case 1: jizhun.r100=xishux;break;
+1397   3                    case 2: jizhun.r10k=xishux;break;
+1398   3                    case 3: baocunjizhun();
+1399   3                            fanhuimoshi0();
+1400   3                            break;
+1401   3                  }   
+1402   2                  break;  
+1403   2          case 4: 
+1404   2          case 5: 
+1405   2          case 6: 
+1406   2          case 7: chufa=0;
+1407   2                  break;                                          //ÎÞÐ§
+1408   2          case 8: chufa=0;                                        
+1409   2                  fanhuimoshi0();
+1410   2                  break;  
+1411   2          default:break;
+1412   2        }
+1413   1      }
+1414          
+1415          void moshi3(void)
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 24  
+
+1416          {
+1417   1        switch(jiaozhunbuzhou)
+1418   1        {                                         
+1419   2          case 0: zifu8x8(0,2,"  10@   ");
+1420   2                  zifu8x8(0,3,"  x11x1 ");  
+1421   2                  refx=1;                                         //·Å´ó11±¶        
+1422   2                  lcrx=0;                                         //²»·Å´ó
+1423   2                  zhenfu=6;             
+1424   2                  break;
+1425   2          case 1: zifu8x8(0,2,"100@    ");
+1426   2                  zifu8x8(0,3,"  x22x1 ");  
+1427   2                  refx=2;                                         //·Å´ó22.276±¶        
+1428   2                  lcrx=0;                                         //·Å´ó1±¶     
+1429   2                  zhenfu=5;             
+1430   2                  break;
+1431   2          case 2: zifu8x8(0,2,"100@    ");                        //100R
+1432   2                  zifu8x8(0,3," x245x1 ");  
+1433   2                  refx=3;                                         //·Å´ó245±¶       
+1434   2                  lcrx=0;                                         //²»·Å´ó
+1435   2                  zhenfu=3;             
+1436   2                  break;
+1437   2          case 3: zifu8x8(0,2,"  1@    ");                      
+1438   2                  zifu8x8(0,3,"  x1x11 ");  
+1439   2                  refx=0;                                         //²»·Å´ó
+1440   2                  lcrx=1;                                         //·Å´ó11±¶  
+1441   2                  zhenfu=6;             
+1442   2                  break;
+1443   2          case 4: zifu8x8(0,2,"  1@    ");                      
+1444   2                  zifu8x8(0,3," x22x11 ");  
+1445   2                  refx=2;                                         //·Å´ó22.276±¶        
+1446   2                  lcrx=1;                                         //·Å´ó11±¶      
+1447   2                  zhenfu=3;             
+1448   2                  break;
+1449   2          case 5: zifu8x8(0,2," 10@    ");                      
+1450   2                  zifu8x8(0,3,"x245x11 ");  
+1451   2                  refx=3;                                         //·Å´ó245±¶       
+1452   2                  lcrx=1;                                         //·Å´ó11±¶      
+1453   2                  zhenfu=1;             
+1454   2                  break;
+1455   2          case 6: zifu8x8(0,2,"  1@    ");                        //1R
+1456   2                  zifu8x8(0,3," x1x22  ");
+1457   2                  refx=0;                                         //²»·Å´ó    
+1458   2                  lcrx=2;                                         //·Å´ó22.276±¶  
+1459   2                  zhenfu=3;             
+1460   2                  break;
+1461   2          case 7: zifu8x8(0,2,"  1@    ");                      
+1462   2                  zifu8x8(0,3," x11x22 ");  
+1463   2                  refx=1;                                         //·Å´ó11±¶        
+1464   2                  lcrx=2;                                         //·Å´ó22.276±¶        
+1465   2                  zhenfu=2;             
+1466   2                  break;
+1467   2          case 8: zifu8x8(0,2," 10@    ");                      
+1468   2                  zifu8x8(0,3,"x245x22 ");  
+1469   2                  refx=3;                                         //·Å´ó245±¶       
+1470   2                  lcrx=2;                                         //·Å´ó22±¶      
+1471   2                  zhenfu=1;             
+1472   2                  break;
+1473   2          case 9: zifu8x8(0,2," 0.1@  ");                     
+1474   2                  zifu8x8(0,3," x1x245 ");  
+1475   2                  refx=0;                                         //²»·Å´ó    
+1476   2                  lcrx=3;                                         //·Å´ó245±¶     
+1477   2                  zhenfu=5;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 25  
+
+1478   2                  break;
+1479   2          case 10:zifu8x8(0,2," 0.1@   ");                        //0.1R
+1480   2                  zifu8x8(0,3," x11x245");  
+1481   2                  refx=1;                                         //·Å´ó11±¶        
+1482   2                  lcrx=3;                                         //·Å´ó245±¶ 
+1483   2                  zhenfu=5;             
+1484   2                  break;
+1485   2          case 11:zifu8x8(0,2," 0.1@  ");                     
+1486   2                  zifu8x8(0,3," x22x245");  
+1487   2                  refx=2;                                         //·Å´ó22±¶        
+1488   2                  lcrx=3;                                         //·Å´ó245±¶   
+1489   2                  zhenfu=4;             
+1490   2                  break;
+1491   2          case 12:hanzi(0,2,"Ð£×¼Íê³É");break;
+1492   2          default:break;
+1493   2        }
+1494   1        tiaofangda();
+1495   1        tiaozhenfu();                                             //µ÷Õñ·ù  
+1496   1      }
+1497          
+1498          void moshi3anjian(void)
+1499          {
+1500   1        switch(chufa)
+1501   1        {
+1502   2          case 1: chufa=0;
+1503   2                  jiaozhunbuzhou--;                               //µ÷½ÚÐ£×¼Î»ÖÃ
+1504   2                  if(jiaozhunbuzhou<0)
+1505   2                    jiaozhunbuzhou=12;
+1506   2                  moshi3();
+1507   2                  break;  
+1508   2          case 2: chufa=0;
+1509   2                  jiaozhunbuzhou++;
+1510   2                  if(jiaozhunbuzhou>12)
+1511   2                    jiaozhunbuzhou=0;
+1512   2                  moshi3();           
+1513   2                  break;
+1514   2          case 3: chufa=0;
+1515   2                  switch(jiaozhunbuzhou)                          //È·ÈÏÏµÊý  
+1516   2                  {
+1517   3                    case 0: xishu.x11x1=xishux;           
+1518   3                            xiangcos.x11x1=dianzu;
+1519   3                            xiangsin.x11x1=diankang;
+1520   3                            break;
+1521   3                    case 1: xishu.x22x1=xishux;           
+1522   3                            xiangcos.x22x1=dianzu;
+1523   3                            xiangsin.x22x1=diankang;
+1524   3                            break;
+1525   3                    case 2: xishu.x245x1=xishux;            
+1526   3                            xiangcos.x245x1=dianzu;
+1527   3                            xiangsin.x245x1=diankang;
+1528   3                            break;
+1529   3                    case 3: xishu.x1x11=xishux;           
+1530   3                            xiangcos.x1x11=dianzu;
+1531   3                            xiangsin.x1x11=diankang;
+1532   3                            break;
+1533   3                    case 4: xishu.x22x11=xishux;            
+1534   3                            xiangcos.x22x11=dianzu;
+1535   3                            xiangsin.x22x11=diankang;
+1536   3                            break;
+1537   3                    case 5: xishu.x245x11=xishux;           
+1538   3                            xiangcos.x245x11=dianzu;
+1539   3                            xiangsin.x245x11=diankang;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 26  
+
+1540   3                            break;
+1541   3                    case 6: xishu.x1x22=xishux;           
+1542   3                            xiangcos.x1x22=dianzu;
+1543   3                            xiangsin.x1x22=diankang;
+1544   3                            break;
+1545   3                    case 7: xishu.x11x22=xishux;            
+1546   3                            xiangcos.x11x22=dianzu;
+1547   3                            xiangsin.x11x22=diankang;
+1548   3                            break;
+1549   3                    case 8: xishu.x245x22=xishux;           
+1550   3                            xiangcos.x245x22=dianzu;
+1551   3                            xiangsin.x245x22=diankang;
+1552   3                            break;
+1553   3                    case 9: xishu.x1x245=xishux;            
+1554   3                            xiangcos.x1x245=dianzu;
+1555   3                            xiangsin.x1x245=diankang;
+1556   3                            break;
+1557   3                    case 10:xishu.x11x245=xishux;           
+1558   3                            xiangcos.x11x245=dianzu;
+1559   3                            xiangsin.x11x245=diankang;
+1560   3                            break;
+1561   3                    case 11:xishu.x22x245=xishux;           
+1562   3                            xiangcos.x22x245=dianzu;
+1563   3                            xiangsin.x22x245=diankang;
+1564   3                            break;
+1565   3                    case 12:baocunxishu();
+1566   3                            fanhuimoshi0();
+1567   3                            break;
+1568   3                  }   
+1569   2                  break;  
+1570   2          case 4: 
+1571   2          case 5: 
+1572   2          case 6: 
+1573   2          case 7: chufa=0;
+1574   2                  break;                                          //ÎÞÐ§
+1575   2          case 8: chufa=0;                                        
+1576   2                  fanhuimoshi0();
+1577   2                  break;  
+1578   2          default:break;
+1579   2        }
+1580   1      }
+1581          
+1582          void moshi45(void)
+1583          {
+1584   1        switch(jiaozhunbuzhou)
+1585   1        {
+1586   2          case 0: zifu8x16(0,2,"        ");
+1587   2                  pinlv=0;
+1588   2                  tiaopinlv();
+1589   2                  break;
+1590   2          case 1: zifu8x16(0,2,"        ");
+1591   2                  pinlv=1;
+1592   2                  tiaopinlv();
+1593   2                  break;
+1594   2          case 2: hanzi(0,2,"Ð£×¼Íê³É");break;
+1595   2          default:break;
+1596   2        }
+1597   1      }
+1598          
+1599          void moshi45anjian(void)
+1600          {
+1601   1        switch(chufa)
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 27  
+
+1602   1        {
+1603   2          case 1: chufa=0;
+1604   2                  jiaozhunbuzhou--;
+1605   2                  if(jiaozhunbuzhou<0)
+1606   2                    jiaozhunbuzhou=2;
+1607   2                  moshi45();
+1608   2                  break;
+1609   2          case 2: chufa=0;
+1610   2                  jiaozhunbuzhou++;
+1611   2                  if(jiaozhunbuzhou>2)
+1612   2                    jiaozhunbuzhou=0;
+1613   2                  moshi45();
+1614   2                  break;    
+1615   2          case 3: chufa=0;
+1616   2                  if(jiaozhunbuzhou==2)
+1617   2                  {
+1618   3                    if(moshi==4)
+1619   3                      baocunduanlu();   
+1620   3                    else if(moshi==5)
+1621   3                      baocunkailu();
+1622   3                    fanhuimoshi0();
+1623   3                  }
+1624   2                  break;
+1625   2          case 4: 
+1626   2          case 5: 
+1627   2          case 6: 
+1628   2          case 7: chufa=0;
+1629   2                  break;                                          //ÎÞÐ§
+1630   2          case 8: chufa=0;                                        
+1631   2                  fanhuimoshi0();
+1632   2                  break;  
+1633   2          default:break;
+1634   2        }
+1635   1      }
+1636          
+1637          void moshi1anjian(void)
+1638          {
+1639   1        switch(chufa)
+1640   1        {
+1641   2          case 1: chufa=0;
+1642   2                  shezhi--;
+1643   2                  if(shezhi<0)
+1644   2                    shezhi=4;
+1645   2                  shezhixianshi();
+1646   2                  break;
+1647   2          case 2: chufa=0;
+1648   2                  shezhi++;
+1649   2                  if(shezhi>4)                                    //ÉèÖÃÄ£Ê½ÇÐ»»
+1650   2                    shezhi=0;
+1651   2                  shezhixianshi();
+1652   2                  break;
+1653   2          case 3: chufa=0;
+1654   2                  qingping();
+1655   2                  switch(shezhi)
+1656   2                  {
+1657   3                    case 0: jiaozhunbuzhou=0;                     //Ð£×¼²½ÖèÇåÁã                      
+1658   3                            pinlv=0;                              //1Khz
+1659   3                            tiaopinlv();                          //µ÷ÆµÂÊ
+1660   3                            refx=0;                               //Ð£×¼»ù×¼µç×èµÄÊ±ºò¶¼²»·Å´ó
+1661   3                            lcrx=0;                               //²»·Å´ó  
+1662   3                            tiaofangda();                         //µ÷½Ú·Å´ó
+1663   3                            moshi2();
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 28  
+
+1664   3                            moshi=2;                              //»ù×¼µç×èÐ£×¼
+1665   3                            break;
+1666   3                    case 1: jiaozhunbuzhou=0;                     
+1667   3                            dianzudang=0;
+1668   3                            tiaodianzu();
+1669   3                            pinlv=0;                              //1Khz
+1670   3                            tiaopinlv();                          //µ÷ÆµÂÊ                      
+1671   3                            moshi3();
+1672   3                            moshi=3;                              //ÏµÊýÐ£×¼
+1673   3                            break;
+1674   3                    case 2: jiaozhunbuzhou=0;                     //Ð£×¼²½ÖèÇåÁã
+1675   3                            dianzudang=0;
+1676   3                            tiaodianzu();                         //ÓÃ1RµµÐ£×¼¼´¿É£¬ÒòÎª²¢Áª×è¿¹²¢ÁªÔÚÐ¡µç×èÉÏºÁÎÞÓ°Ïì
+1677   3                            refx=2;                               //¶ÌÂ·Ð£×¼Ö»ÐèÒªÐ£×¼×îµÍµµ¼´¿É£¬
+1678   3                            lcrx=3;                               //´óµç×è£¬±ÈÈç¼¸Ê®Î¢Å·¶Ô1MµÄÓ°ÏìºöÂÔ²»¼Æ£¬
+1679   3                            zhenfu=6;                             //                
+1680   3                            tiaozhenfu();                         //×î´óÕñ·ù
+1681   3                            pinlv=0;                              //1Khz
+1682   3                            tiaopinlv();  
+1683   3                            caiji=0;                              //µÈ´ý²É¼¯                      
+1684   3                            zifu8x16(0,4,"        ");             //ÇåÒ»ÐÐ
+1685   3                            hanzi(0,2,"¶ÌÂ·Ð£×¼");                //ÏÔÊ¾¶ÌÂ·Ð£×¼    
+1686   3                            moshi=4;
+1687   3                            moshi45();  
+1688   3                            break;
+1689   3                    case 3: jiaozhunbuzhou=0;                     //Ð£×¼²½ÖèÇåÁã
+1690   3                            dianzudang=2;                           
+1691   3                            tiaodianzu();                         //ÓÃ10kµµÐ£×¼¼´¿É£¬ÒòÎª²¢Áª×è¿¹²¢ÁªÔÚÐ¡µç×èÉÏºÁÎÞÓ°Ïì
+1692   3                            refx=3;                               //¿ªÂ·Ð£×¼Ö»Ð£×¼×î¸ßµµ¼´¿É£¬ºÍ¶ÌÂ·Ð£×¼Ïà·´
+1693   3                            lcrx=0;                               //1Å·²¢Áª¼¸Ç§Õ×£¬Ó°ÏìÎ¢ºõÆäÎ¢£¬ÀÁµÃÐ£×¼
+1694   3                            zhenfu=6;                             //                
+1695   3                            tiaozhenfu();                         //×î´óÕñ·ù
+1696   3                            pinlv=0;                              //1Khz
+1697   3                            tiaopinlv();  
+1698   3                            caiji=0;                              //µÈ´ý²É¼¯                      
+1699   3                            zifu8x16(0,4,"        ");             //ÇåÒ»ÐÐ
+1700   3                            hanzi(0,2,"¿ªÂ·Ð£×¼");                //ÏÔÊ¾¿ªÂ·Ð£×¼    
+1701   3                            moshi=5;
+1702   3                            moshi45();                        
+1703   3                            break;        
+1704   3                    case 4: cachu(xishudizhi);                    //²Á³ý±£´æµÄÏµÊýÐ£×¼Êý¾Ý£¬»Ö¸´³ö³§ÉèÖÃ
+1705   3                            morenxishu();                         //ÏµÊýÎªÄ¬ÈÏÖµ
+1706   3                            cachu(duanludizhi);                   //²Á³ý¶ÌÂ·µØÖ·
+1707   3                            cachu(kailudizhi);                    //²Á³ý¿ªÂ·µØÖ·  
+1708   3                            cachu(jizhundizhi);
+1709   3                            morenjizhun();
+1710   3                            morenduanlu();                        //Ä¬ÈÏ¶ÌÂ·
+1711   3                            morenkailu();                         //Ä¬ÈÏ¿ªÂ·²ÎÊý
+1712   3                            fanhuimoshi0();                       //·µ»ØÄ£Ê½0
+1713   3                            break;        
+1714   3                    default:break;
+1715   3                  }
+1716   2                  break;        
+1717   2          case 4: 
+1718   2          case 5: 
+1719   2          case 6: 
+1720   2          case 7: chufa=0;
+1721   2                  break;                                          //ÎÞÐ§
+1722   2          case 8: chufa=0;                                        
+1723   2                  fanhuimoshi0();
+1724   2                  break;  
+1725   2          default:break;
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 29  
+
+1726   2        }
+1727   1      }
+1728          
+1729          void main(void)
+1730          { 
+1731   1        chushihuaanjian();                                    //³õÊ¼»¯°´¼ü
+1732   1        chushihuaoled();                                      //³õÊ¼»¯ÏÔÊ¾
+1733   1        chushihuashuju();                                     //³õÊ¼»¯Êý¾Ý
+1734   1        chushihuabijiaoqi();                                  //³õÊ¼»¯±È½ÏÆ÷
+1735   1        chushihuadingshiqi0();                                //³õÊ¼»¯¶¨Ê±Æ÷0
+1736   1        chushihuaadc();                                       //³õÊ¼»¯ADC 
+1737   1        chushihuapwm();                                       //³õÊ¼»¯PWM
+1738   1        while(1)
+1739   1        {
+1740   2          switch(moshi)
+1741   2          {
+1742   3            case 0: if(caiji==2)
+1743   3                    {
+1744   4                      shujufenxi();
+1745   4                      caiji=0;
+1746   4                    }
+1747   3                    if(jisuanwancheng)
+1748   3                    {
+1749   4                      jisuanwancheng=0;
+1750   4                      jisuanzukang();                         //¼ÆËã×è¿¹ºÍÏàÎ»  
+1751   4                    }
+1752   3                    moshi0anjian();             
+1753   3                    break;      
+1754   3            case 1: moshi1anjian();break;                     //ÉèÖÃÑ¡ÔñÄ£Ê½
+1755   3            case 2: if(caiji==2)
+1756   3                    {
+1757   4                      shujucaiji();
+1758   4                      caiji=0;
+1759   4                    }
+1760   3                    if(jisuanwancheng)
+1761   3                    {
+1762   4                      jisuanwancheng=0; 
+1763   4                      jizhunjiaozhun();                       //»ù×¼µç×èÐ£×¼
+1764   4                    }
+1765   3                    moshi2anjian();
+1766   3                    break;
+1767   3            case 3: if(caiji==2)
+1768   3                    {
+1769   4                      shujucaiji();
+1770   4                      caiji=0;
+1771   4                    }
+1772   3                    if(jisuanwancheng)
+1773   3                    {
+1774   4                      jisuanwancheng=0; 
+1775   4                      xishujiaozhun();                        //ÏµÊýÐ£×¼
+1776   4                    }
+1777   3                    moshi3anjian();
+1778   3                    break;
+1779   3            case 4: if(caiji==2)
+1780   3                    {
+1781   4                      shujucaiji();
+1782   4                      caiji=0;
+1783   4                    }
+1784   3                    if(jisuanwancheng)
+1785   3                    {
+1786   4                      jisuanwancheng=0; 
+1787   4                      duanlujiaozhun();                       //¶ÌÂ·Ð£×¼
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 30  
+
+1788   4                    }
+1789   3                    moshi45anjian();
+1790   3                    break;
+1791   3            case 5: if(caiji==2)
+1792   3                    {
+1793   4                      shujucaiji();
+1794   4                      caiji=0;
+1795   4                    }
+1796   3                    if(jisuanwancheng)
+1797   3                    {
+1798   4                      jisuanwancheng=0; 
+1799   4                      kailujiaozhun();                        //¿ªÂ·Ð£×¼
+1800   4                    }
+1801   3                    moshi45anjian();
+1802   3                    break;
+1803   3            default:break;
+1804   3          }
+1805   2      
+1806   2          if(!daojishi)                                       //100ºÁÃëÊ±¼ä
+1807   2          {
+1808   3            daojishi=20;                                      //Çå³ý±êÖ¾      
+1809   3            saradc();                                         //²âÁ¿²¢ÏÔÊ¾µçÑ¹  
+1810   3            WDT_CONTR = ob(00110110);                         //2.52Ãë¿´ÃÅ¹·
+1811   3          }   
+1812   2        }
+1813   1      }
+1814          
+1815          void TM0_Isr() interrupt 1
+1816          {
+1817   1        anjian();                                             //°´¼üÉ¨Ãè  
+1818   1      #ifdef kaiguan
+                kaiguanji();                                          //Ò»¼ü¿ª¹Ø»úº¯Êý
+              #endif
+1821   1        if(daojishi)
+1822   1          daojishi--;
+1823   1      }
+1824          
+1825          void PWMA_Isr() interrupt 26
+1826          {
+1827   1        PWMA_SR1 = 0;                                         //Çå³ýÖÐ¶Ï±êÖ¾
+1828   1        PWMA_CCR1L=spwm[dds];
+1829   1        if(pinlv)                                             //100HZ£¬Ã¿¸öµã¼ÓÒ»´Î
+1830   1          dds++;
+1831   1        else  
+1832   1          dds+=10;
+1833   1        if(dds>=ddsdianshu)                                   //×î´ó399
+1834   1          dds=0;
+1835   1      }
+1836          
+1837          void ADC_Isr() interrupt 5
+1838          {
+1839   1        ADC_CONTR &= ~0x20;                                   //ÇåÖÐ¶Ï±êÖ¾
+1840   1        if(caiji==1)
+1841   1          adcshuzu[jishu]=(u16)ADC_RES<<8|ADC_RESL;           //»ñÈ¡ADCÖµ
+1842   1        jishu++;
+1843   1        if(jishu>=shujuliang)     
+1844   1        {
+1845   2          jishu=0;  
+1846   2          if(!caiji)                                          //ÈôÊÇÃ»¿ªÊ¼²É¼¯
+1847   2            caiji=1;                                          //¿ªÊ¼²É¼¯
+1848   2          else if(caiji==1)                                   //ÈôÒÑ¾­ÔÚ²ÉÑù
+1849   2            caiji=2;                                          //²ÉÑùÍê³É£¬²»ÄÜ¹ØADC´¥·¢£¬·ñÔòÏÂ´ÎµÄÏàÎ»²»ÄÜ±£Ö¤
+C51 COMPILER V9.59.0.0   MAIN                                                              11/01/2026 10:43:45 PAGE 31  
+
+1850   2        } 
+1851   1      }
+1852          
+1853          
+1854          
+1855          
+1856          
+1857          
+1858          
+1859          
+1860          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =  16136    ----
+   CONSTANT SIZE    =    282    ----
+   XDATA SIZE       =   2217      16
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     58      87
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      4    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

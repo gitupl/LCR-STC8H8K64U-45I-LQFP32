@@ -1,0 +1,160 @@
+C51 COMPILER V9.59.0.0   ANJIAN                                                            11/01/2026 10:43:44 PAGE 1   
+
+
+C51 COMPILER V9.59.0.0, COMPILATION OF MODULE ANJIAN
+OBJECT MODULE PLACED IN .\Objects\anjian.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE anjian.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\an
+                    -jian.lst) TABS(2) OBJECT(.\Objects\anjian.obj)
+
+line level    source
+
+   1          #include "anjian.h"
+   2          
+   3          unsigned char chufa;                            //按键触发 
+   4          unsigned char zijia;                            //按键消抖自加 
+   5          bit zisuo;                                      //按键短按自锁；
+   6          bit suo;                                        //长按自锁
+   7          bit s1,s2,s3,s4;                                //短按，松手有效
+   8          
+   9          void anjian(void)                               //按键函数
+  10          {
+  11   1        unsigned char p;
+  12   1        p=P3&ob(111100);                                  
+  13   1        if(p==ob(111100))                             
+  14   1        {
+  15   2          zijia=0;
+  16   2          zisuo=0;  
+  17   2          suo=0;
+  18   2          if(s1)
+  19   2          {
+  20   3            s1=0;
+  21   3            chufa=1;
+  22   3          }
+  23   2          else if(s2)
+  24   2          {
+  25   3            s2=0;
+  26   3            chufa=2;
+  27   3          }
+  28   2          else if(s3)
+  29   2          {
+  30   3            s3=0;
+  31   3            chufa=3;
+  32   3          }
+  33   2          else if(s4)
+  34   2          {
+  35   3            s4=0;
+  36   3            chufa=4;
+  37   3          }
+  38   2        }
+  39   1        else if(!zisuo)
+  40   1        {
+  41   2          zijia++;
+  42   2          if(zijia>xiaodoujishi)
+  43   2          {
+  44   3            zijia=0;
+  45   3            zisuo=1;
+  46   3            switch(p)
+  47   3            {
+  48   4              case ob(00111000):s1=1;break;
+  49   4              case ob(00110100):s2=1;break;
+  50   4              case ob(00101100):s3=1;break;
+  51   4              case ob(00011100):s4=1;break;
+  52   4              default:break;                          //不允许组合键
+  53   4            }
+  54   3          }
+C51 COMPILER V9.59.0.0   ANJIAN                                                            11/01/2026 10:43:44 PAGE 2   
+
+  55   2        }
+  56   1        else if(!suo)
+  57   1        {
+  58   2          zijia++;
+  59   2          if(zijia>changanjishi)
+  60   2          {
+  61   3            zijia=0;
+  62   3            s1=0;
+  63   3            s2=0;
+  64   3            s3=0;
+  65   3            s4=0;                                   //取消短按，触发长按  
+  66   3            suo=1;                  
+  67   3            switch(p)                               
+  68   3            {
+  69   4              case ob(00111000):chufa=5;break;
+  70   4              case ob(00110100):chufa=6;break;
+  71   4              case ob(00101100):chufa=7;break;
+  72   4              case ob(00011100):chufa=8;break;
+  73   4              default:break;                        //不允许组合键
+  74   4            }
+  75   3          }
+  76   2        }
+  77   1      }
+  78          
+  79          #ifdef kaiguan
+              
+              bit shangdian;                                  //上电标志    
+              bit kaiguansuo;                                 //开关锁
+              
+              unsigned char xiaodou;                          //按键消抖自加 
+              
+              void kaiguanji(void)
+              {
+                if(s5)
+                {
+                  kaiguansuo=0;
+                  xiaodou=0;
+                  shangdian=0;
+                }
+                else if(!kaiguansuo)
+                {
+                  xiaodou++;
+                  kaiguansuo=1;                               //按键自锁，防止反复触发
+                  if(xiaodou>changanjishi)
+                  {
+                    xiaodou=0;
+                    if(!shangdian)                            //开机放手之后才能触发关机，否则按多久开机都不关机
+                      onoff=0;                                //防止开机按的时间长了自动关机
+                  }
+                }
+              }
+              #endif
+ 107          
+ 108          void chushihuaanjian(void)
+ 109          {
+ 110   1        P_SW2|= 0x80;                                 //使能访问XFR，不使能，开不了0x80以后的寄存器访问  
+ 111   1      
+ 112   1        P3M1|=0xf<<2;
+ 113   1        P3M0&=~(0xf<<2);                              //P32~5高阻输入
+ 114   1        P3PU|=0xf<<2;                                 //开上拉  
+ 115   1        
+ 116   1      #ifdef kaiguan
+C51 COMPILER V9.59.0.0   ANJIAN                                                            11/01/2026 10:43:44 PAGE 3   
+
+                P2M0|=1<<4;
+                P2M1&=~(1<<4);                                //P24推挽输出 
+                P2|=1<<4;                                     //上电开机
+                shangdian=1;
+                kaiguansuo=0;
+                xiaodou=0;
+                shangdian=0;
+                
+                P2M1|=1<<5;
+                P2M0&=~(1<<5);                                //P25高阻输入
+                P2PU|=1<<5;                                   //开上拉
+              #endif
+ 129   1      } 
+ 130          
+ 131          
+ 132          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    195    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =      2       1
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      6    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

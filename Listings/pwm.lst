@@ -1,0 +1,82 @@
+C51 COMPILER V9.59.0.0   PWM                                                               11/01/2026 10:43:46 PAGE 1   
+
+
+C51 COMPILER V9.59.0.0, COMPILATION OF MODULE PWM
+OBJECT MODULE PLACED IN .\Objects\pwm.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE pwm.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\pwm.l
+                    -st) TABS(2) OBJECT(.\Objects\pwm.obj)
+
+line level    source
+
+   1          #include "pwm.h"
+   2          
+   3          void chushihuapwm(void)                                     //³õÊ¼»¯PWM
+   4          {                                               
+   5   1          P_SW2 |= 0x80;                                          //Ê¹ÄÜ·ÃÎÊXFR£¬²»Ê¹ÄÜ£¬¿ª²»ÁË0x80ÒÔºóµÄ¼Ä´æÆ÷·
+             -ÃÎÊ  
+   6   1      
+   7   1          P2M0|=1<<3;
+   8   1          P2M1&=~(1<<3);                                          //P23ÍÆÍìÊä³ö 
+   9   1          PWMB_PS=0;                                              //PWM8Ä¬ÈÏP23
+  10   1          PWMB_CCMR4 = ob(01101000);                              //ÉèÖÃPWMBÊä³öÄ£Ê½PWMÄ£Ê½1,¿ªÆôÔ¤×°ÔØ
+  11   1          PWMB_PSCR = 0;                                          //ÉèÖÃ·ÖÆµPWMB_PSCR=0+1=1·ÖÆµ£¬Ö±½ÓµÄÂö³åÐèÒª³ý
+             -ÒÔ2£¬PWM²»ÐèÒª
+  12   1          PWMB_ARR = 8192;                                        //ÉèÖÃÖÜÆÚÊ±¼ä 40e6/£¨£¨·ÖÆµ+1£©*(ARR))=4882.8
+             -125HZ 
+  13   1          PWMB_CCR8=4096;                                         //ÏÈÊä³öÒ»°ëÕ¼¿Õ±È
+  14   1          PWMB_BKR = ob(11000000);                                //Ê¹ÄÜÖ÷Êä³ö,×Ô¶¯Êä³ö£¬²»¿ªÉ²³µ
+  15   1          PWMB_ENO = 1<<6;                                        //Ê¹ÄÜPWM8¶Ë¿ÚÊä³ö
+  16   1          PWMB_CCER2 = 0X10;                                      //Ê¹ÄÜCC8Í¨µÀ
+  17   1          PWMB_CR1 = OB(10000001);                                //ÔÊÐíÔ¤×°ÔØ±ßÑØ¶ÔÆëÄ£Ê½£¬ÏòÉÏ¼ÆÊý£¬¿ªÊ¼¼ÆÊ±
+  18   1      
+  19   1          P1M0|=1;
+  20   1          P1M1&=~1;                                               //P10ÍÆÍìÊä³ö     
+  21   1          PWMA_PS=0;                                              //PWMÄ¬ÈÏÒý½Å
+  22   1          PWMA_CCMR1 = ob(01100000);                              //ÏòÉÏ¼ÆÊýÊ±£¬¼ÆÊýÐ¡ÓÚÉè¶¨ÖµÊ±Êä³ö¸ß£¬·ñÔòÎªµÍ
+             -,²»¿ªÆôÔ¤×°ÔØ£¬Êä³ö
+  23   1          PWMA_PSCR = 3;                                          //ÉèÖÃ·ÖÆµPWMA_PSCR=1+1=3·ÖÆµ£¬
+  24   1          PWMA_ARR = 249;                                         //ÉèÖÃÖÜÆÚÊ±¼ä 40e6/£¨£¨·ÖÆµ+1£©*(ARR+1))=40000
+             -HZ 
+  25   1          PWMA_CCR1=125;                                          //ÏÈÊä³öÒ»°ëÕ¼¿Õ±È
+  26   1          PWMA_CR2=2<<4;                                          //¸üÐÂÊÂ¼þ²úÉútrgo´¥·¢ADC
+  27   1          PWMA_BKR = 0x80;                                        //Ê¹ÄÜÖ÷Êä³ö,Ö»ÄÜÈí¼þ´¥·¢
+  28   1          PWMA_CCER1 = 1;                                         //Ê¹ÄÜCC1PÍ¨µÀ
+  29   1          PWMA_ENO = 1;                                           //Ê¹ÄÜPWM1P¶Ë¿ÚÊä³ö
+  30   1          PWMA_CR1 = OB(10000001);                                //ÔÊÐíÔ¤×°ÔØ±ßÑØ¶ÔÆëÄ£Ê½£¬ÏòÉÏ¼ÆÊý£¬¿ªÊ¼¼ÆÊ±
+  31   1          IP2|=1<<2;
+  32   1          IP2H|=1<<2;                                             //PWMÖÐ¶Ï×î¸ßÓÅÏÈ¼¶
+  33   1          PWMA_IER = 0x01;                                        //ÔÊÐí¸üÐÂÖÐ¶Ï£¬Ã¿¸öÖÜÆÚ¶¼ÖÐ¶Ï
+  34   1          EA=1;
+  35   1      }
+  36          
+  37          //void PWMA_Isr() interrupt 26
+  38          //{
+  39          //  PWMA_SR1 = 0;                                             //Çå³ýÖÐ¶Ï±êÖ¾
+  40          //}
+  41          
+  42          //void PWMB_Isr() interrupt 27
+  43          //{
+  44          //    if (PWMB_SR1 & 0x01)
+  45          //    {
+  46          //        PWMB_SR1 &= ~0x01;
+  47          //    }
+  48          //}
+  49          
+C51 COMPILER V9.59.0.0   PWM                                                               11/01/2026 10:43:46 PAGE 2   
+
+  50          
+  51          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    150    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

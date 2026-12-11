@@ -1,0 +1,10 @@
+".\Objects\adc.obj",
+".\Objects\anjian.obj",
+".\Objects\bijiaoqi.obj",
+".\Objects\dingshiqi.obj",
+".\Objects\eeprom.obj",
+".\Objects\main.obj",
+".\Objects\oled.obj",
+".\Objects\pwm.obj" 
+TO ".\Objects\20261026" 
+PRINT(".\Listings\20261026.m51") RAMSIZE(256) 
